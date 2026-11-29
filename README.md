@@ -156,7 +156,7 @@ A host imports one system profile and one home profile; each profile imports the
 | `system/laptop.nix` | Power management, backlight | t14, thea |
 | `system/sops.nix` | sops-nix, decrypts `secrets/<host>.yaml` | t14 |
 | `system/mtp.nix` | MTP device access | thoth |
-| `system/claudebox.nix` | microVM where Claude runs isolated (internet + home DNS only); setup steps in the file | thoth |
+| `system/claudebox.nix` | microVMs where Claude runs isolated (internet + home DNS only), one per `claudebox.boxes.<name>`, sharing a CPU/RAM pool and optionally the GPU (virgl); setup steps in the file | thoth |
 | `home/protondrive.nix` | Mounts Proton Drive at `~/ProtonDrive` with rclone (needs sops secrets, below) | t14 |
 | `home/helium.nix`, `home/discord.nix`, `home/games/*` | Helium browser, Discord (Vencord), Prism Launcher, chess-tui | various |
 | `home/nightlight.nix`, `home/idleSuspend.nix`, `home/joystickIdleInhibit.nix` | Waybar night-light toggle, idle suspend (battery-only on laptops), no blanking while a gamepad/HOTAS is in use | various |

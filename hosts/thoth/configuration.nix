@@ -17,6 +17,12 @@
 
   boot.kernelPackages = pkgs.linuxPackages_latest;
 
+  # GPU for running the modpack client.
+  claudebox.boxes.claudebox = {
+    index = 0;
+    gpu = true;
+  };
+
   # Lets t14 use thoth as a remote builder (see nix.buildMachines in hosts/t14/configuration.nix).
   nix.settings.trusted-users = [
     "root"

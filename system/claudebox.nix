@@ -1,4 +1,13 @@
-# Isolated microVM where Claude runs with full permissions: internet plus home DNS only, no LAN/tailnet/host services.
+# Isolated microVMs where Claude runs with full permissions: internet plus home DNS only, no LAN/tailnet/host services
+# (nor each other). The host lists them in claudebox.boxes.<name>; adding one is a line there plus steps 2-4 below for it.
+# Below, <name> is the VM's name and <index> its claudebox.boxes.<name>.index.
+#
+# Compute is pooled: every box sees claudebox.cpus vCPUs and claudebox.mem RAM, and claudebox.slice caps all of them together.
+# The balloon's free-page reporting hands memory a guest frees back to thoth, so idle boxes hold little.
+# shortcut: guest page cache is only returned under pressure (thoth swaps it); add DAMON reclaim in the guest if the slice keeps hitting MemoryHigh.
+#
+# gpu = true shares thoth's GPU (also used by Plex) through virgl: the guest's OpenGL is replayed on the host card.
+# This exposes virglrenderer and the host NVIDIA driver to a guest with root, a larger escape surface, so it's opt-in per box.
 #
 # One-time setup:
 # 1. Tailnet policy (login.tailscale.com > Access controls). Edit, don't replace the file:
@@ -19,8 +28,8 @@
 #        { "src": "cfdyg4mhtp@privaterelay.appleid.com", "dst": [ "tag:claudebox" ], "accept": [ "claude" ], "deny": [ "root" ] }
 #      ]
 # 2. Auth key: Settings > Keys > Generate auth key, with tag:claudebox and not reusable.
-#    From thoth: ssh claude@10.100.0.2, put the key in /var/lib/tailscale-authkey, then on thoth:
-#      sudo systemctl restart microvm@claudebox
+#    From thoth: ssh claude@10.100.<index>.2, put the key in /var/lib/tailscale-authkey, then on thoth:
+#      sudo systemctl restart microvm@<name>
 # 3. GitHub token: github.com/settings/personal-access-tokens/new (fine-grained)
 #    Repository access: All repositories. Permissions: Contents read/write, Pull requests read/write, Issues read/write. Nothing else.
 #    In the VM:
@@ -31,18 +40,18 @@
 # 5. Browser: ssh -L 5900:localhost:5900 claudebox, open a VNC viewer on localhost:5900,
 #    and sign in to claude.ai in the Claude extension (same account as step 4). Also sign in to any sites Claude should use.
 #
-# Use: ssh claudebox, tmux, claude (aliased to --dangerously-skip-permissions)
+# Use: ssh claudebox (or ssh claude@<name> over tailscale), tmux, claude (aliased to --dangerously-skip-permissions)
 #
-# Persistence: the guest root is rebuilt from this file on every boot. Images in /var/lib/microvms/claudebox/ on thoth keep:
+# Persistence: the guest root is rebuilt from this file on every boot. Images in /var/lib/microvms/<name>/ on thoth keep:
 #   home.img     /home: repos, ~/.claude (login, sessions), ~/.config/gh (token)
 #   nix-rw.img   /nix/.rw-store: store paths built or fetched inside the VM
 #   var-lib.img  /var/lib: tailscale identity and auth key, SSH host key
-# ~/shared lives on thoth (/var/lib/claudebox/shared) and survives a reset.
+# ~/shared lives on thoth (~/<name>, backed by /var/lib/claudebox/<name>) and survives a reset.
 #
-# Reset (on thoth): sudo systemctl stop microvm@claudebox, delete the images to wipe, sudo systemctl start microvm@claudebox.
+# Reset (on thoth): sudo systemctl stop microvm@<name>, delete the images to wipe, sudo systemctl start microvm@<name>.
 #   Empty images are recreated at boot. Deleting only nix-rw.img keeps all logins; only home.img needs steps 3-4 again.
-#   After deleting var-lib.img: remove the old claudebox node in the tailscale console (or it rejoins as claudebox-1),
-#   redo steps 2-4, and drop the stale claudebox / 10.100.0.2 entries from known_hosts.
+#   After deleting var-lib.img: remove the old <name> node in the tailscale console (or it rejoins as <name>-1),
+#   redo steps 2-4, and drop the stale <name> / 10.100.<index>.2 entries from known_hosts.
 {
   config,
   inputs,
@@ -51,9 +60,13 @@
   ...
 }:
 let
-  tap = "vm-claude";
+  inherit (lib) mkOption types;
+  cfg = config.claudebox;
+  inherit (cfg) boxes;
+  tap = name: "vm-${name}";
   # Host side of the VM's ~/shared, owned by the host user (uid 1000 on both sides).
-  shared = "/home/${config.var.username}/claudebox";
+  shared = name: "/home/${config.var.username}/${name}";
+  backing = name: "/var/lib/claudebox/${name}";
   dns = config.var.homelab.pihole;
   # Guest traffic other than replies, dropped in mangle (after conntrack, before Docker's DNAT) so replies to host-initiated SSH still pass.
   # Matching everything but ESTABLISHED,RELATED also catches INVALID packets, which a NEW-only match would let through.
@@ -73,16 +86,16 @@ let
     ];
   # Only deletes may fail (rule absent); a failed insert must fail the firewall unit instead of silently leaving the guest unisolated.
   rules =
-    flag:
+    flag: interface:
     lib.concatMapStringsSep "\n"
       (command: command + lib.optionalString (flag == "-D") " 2>/dev/null || true")
       (
         map (
           spec:
-          "iptables -t mangle ${flag} PREROUTING -i ${tap} -m conntrack ! --ctstate ESTABLISHED,RELATED ${spec}"
+          "iptables -t mangle ${flag} PREROUTING -i ${interface} -m conntrack ! --ctstate ESTABLISHED,RELATED ${spec}"
         ) specs
         # The guest has root and can re-enable IPv6; tailscale turns on host IPv6 forwarding, and link-local would reach host ports.
-        ++ [ "ip6tables -t raw ${flag} PREROUTING -i ${tap} -j DROP" ]
+        ++ [ "ip6tables -t raw ${flag} PREROUTING -i ${interface} -j DROP" ]
       );
 
   # Backs up the CLAUDE.md git rules below; Claude has root in the guest, so it's a guard against accidents only.
@@ -105,21 +118,43 @@ let
       fi
     done
   '';
-in
-{
-  imports = [ inputs.microvm.nixosModules.host ];
 
-  microvm.vms.claudebox.config = {
+  # Headless virtio-gpu-gl: qemu on thoth renders the guest's OpenGL with virglrenderer; VirtualGL shows it on Xvfb :1.
+  gpuGuest = {
+    microvm.graphics = {
+      enable = true;
+      backend = "headless";
+    };
+    hardware.graphics.enable = true;
+    # Over ssh DISPLAY is unset and vglrun guesses the ssh client's address instead; :1 is the VM's only display.
+    environment.sessionVariables.DISPLAY = ":1";
+    environment.systemPackages = [
+      pkgs.virtualgl
+      pkgs.mesa-demos
+    ];
+    environment.etc."claude-code/CLAUDE.md".text = lib.mkAfter ''
+
+      ## GPU
+
+      The VM has a virgl GPU backed by the host's GTX 1080 Ti, which other VMs and Plex share. Run OpenGL apps
+      (e.g. a Minecraft client) on display :1 through VirtualGL so they render on it and show up over VNC:
+      `vglrun -d egl <command>` (DISPLAY is already :1). Check with `vglrun -d egl glxinfo -B`.
+      LWJGL dlopens libGL and X11, so the client's dev shell must put them (libGL, libX11, libXcursor, libXrandr,
+      libXi, libXxf86vm, plus /run/opengl-driver/lib) on LD_LIBRARY_PATH.
+    '';
+  };
+
+  guest = name: box: {
     microvm = {
       hypervisor = "qemu";
-      vcpu = 2;
-      # Headed Chrome on Xvfb needs the headroom.
-      mem = 6144;
+      vcpu = cfg.cpus;
+      inherit (cfg) mem;
+      balloon = true;
       interfaces = [
         {
           type = "tap";
-          id = tap;
-          mac = "02:00:00:c1:a0:de";
+          id = tap name;
+          mac = "02:00:00:c1:a0:${lib.fixedWidthString 2 "0" (lib.toHexString box.index)}";
         }
       ];
       volumes = [
@@ -145,20 +180,20 @@ in
         {
           proto = "virtiofs";
           tag = "shared";
-          source = shared;
+          source = shared name;
           mountPoint = "/home/claude/shared";
         }
       ];
     };
 
-    networking.hostName = "claudebox";
+    networking.hostName = name;
     networking.enableIPv6 = false;
     systemd.network = {
       enable = true;
       networks."20-lan" = {
         matchConfig.Type = "ether";
-        address = [ "10.100.0.2/24" ];
-        gateway = [ "10.100.0.1" ];
+        address = [ "10.100.${toString box.index}.2/24" ];
+        gateway = [ "10.100.${toString box.index}.1" ];
         dns = [ dns ];
       };
     };
@@ -192,7 +227,8 @@ in
       inputs.home-manager.nixosModules.home-manager
       inputs.stylix.nixosModules.stylix
       ./stylix.nix
-    ];
+    ]
+    ++ lib.optional box.gpu gpuGuest;
     home-manager = {
       useGlobalPkgs = true;
       # /home persists, so files Claude or tools created there must not block activation.
@@ -294,6 +330,8 @@ in
       ];
     };
     security.sudo.wheelNeedsPassword = false;
+    # Without swap the kernel OOM killer fires late and the VM thrashes for minutes; this kills the biggest process first.
+    services.earlyoom.enable = true;
 
     nix.settings.experimental-features = [
       "nix-command"
@@ -303,7 +341,7 @@ in
       enable = true;
       config = {
         credential."https://github.com".helper = "!gh auth git-credential";
-        user.name = "Claude (claudebox)";
+        user.name = "Claude (${name})";
         user.email = "shaunakdpandit@gmail.com";
         core.hooksPath = "/etc/git-hooks";
       };
@@ -389,40 +427,114 @@ in
 
     system.stateVersion = "26.05";
   };
+in
+{
+  imports = [ inputs.microvm.nixosModules.host ];
 
-  systemd.network = {
-    enable = true;
-    networks."20-${tap}" = {
-      matchConfig.Name = tap;
-      address = [ "10.100.0.1/24" ];
+  options.claudebox = {
+    # Pool shared by all boxes: each sees all of it, claudebox.slice caps their sum.
+    cpus = mkOption {
+      type = types.ints.positive;
+      default = 16;
+    };
+    # MiB. Headed Chrome on Xvfb alone wants a few GiB.
+    mem = mkOption {
+      type = types.ints.positive;
+      default = 32768;
+    };
+    boxes = mkOption {
+      description = "claudebox VMs by name (also the guest hostname and tailscale node name).";
+      default = { };
+      type = types.attrsOf (
+        types.submodule {
+          options = {
+            # Picks the VM's subnet 10.100.<index>.0/24 and MAC; never reuse one, or known_hosts and leases go stale.
+            index = mkOption { type = types.ints.u8; };
+            gpu = lib.mkEnableOption "the host GPU, shared through virgl";
+          };
+        }
+      );
     };
   };
-  networking.networkmanager.unmanaged = [ tap ];
 
-  # The guest has root and virtiofsd runs as root, so it could plant setuid or device files; this mount
-  # neuters them on the host. The backing directory is root-only so the share is reachable only through it.
-  systemd.tmpfiles.rules = [
-    "d /var/lib/claudebox 0700 root root -"
-    "d /var/lib/claudebox/shared 0755 ${config.var.username} users -"
-    "d ${shared} 0755 ${config.var.username} users -"
-  ];
-  fileSystems.${shared} = {
-    device = "/var/lib/claudebox/shared";
-    fsType = "none";
-    options = [
-      "bind"
-      "nosuid"
-      "nodev"
-      "noexec"
+  config = {
+    assertions = [
+      {
+        assertion = lib.allUnique (lib.mapAttrsToList (_: box: box.index) boxes);
+        message = "claudebox.boxes: two VMs share an index; give each its own claudebox.boxes.<name>.index.";
+      }
+    ]
+    ++ lib.mapAttrsToList (name: _: {
+      assertion = lib.stringLength (tap name) <= 15;
+      message = "claudebox.boxes.${name}: rename it to at most 12 characters; its tap ${tap name} exceeds the 15-character interface limit.";
+    }) boxes;
+
+    microvm.vms = lib.mapAttrs (name: box: { config = guest name box; }) boxes;
+
+    systemd.network = {
+      enable = true;
+      networks = lib.mapAttrs' (
+        name: box:
+        lib.nameValuePair "20-${tap name}" {
+          matchConfig.Name = tap name;
+          address = [ "10.100.${toString box.index}.1/24" ];
+        }
+      ) boxes;
+    };
+    networking.networkmanager.unmanaged = map tap (lib.attrNames boxes);
+
+    # The guest has root and virtiofsd runs as root, so it could plant setuid or device files; this mount
+    # neuters them on the host. The backing directory is root-only so the share is reachable only through it.
+    systemd.tmpfiles.rules = [
+      "d /var/lib/claudebox 0700 root root -"
+    ]
+    ++ lib.concatMap (name: [
+      "d ${backing name} 0755 ${config.var.username} users -"
+      "d ${shared name} 0755 ${config.var.username} users -"
+    ]) (lib.attrNames boxes);
+    fileSystems = lib.mapAttrs' (
+      name: _:
+      lib.nameValuePair (shared name) {
+        device = backing name;
+        fsType = "none";
+        options = [
+          "bind"
+          "nosuid"
+          "nodev"
+          "noexec"
+        ];
+      }
+    ) boxes;
+    # MemoryHigh, not MemoryMax: over the pool, thoth reclaims and swaps instead of OOM-killing a whole VM.
+    systemd.slices.claudebox.sliceConfig = {
+      CPUQuota = "${toString (cfg.cpus * 100)}%";
+      MemoryHigh = "${toString cfg.mem}M";
+    };
+    systemd.services =
+      lib.mapAttrs' (
+        name: _:
+        lib.nameValuePair "microvm-virtiofsd@${name}" { unitConfig.RequiresMountsFor = [ (shared name) ]; }
+      ) boxes
+      # On the template: every microVM on the host is a claudebox.
+      // {
+        "microvm@".serviceConfig.Slice = "claudebox.slice";
+      };
+    # qemu (user microvm) opens the host GPU's render node for virgl.
+    users.users.microvm.extraGroups = lib.mkIf (lib.any (box: box.gpu) (lib.attrValues boxes)) [
+      "render"
+      "video"
     ];
+    networking.nat = {
+      enable = true;
+      internalInterfaces = map tap (lib.attrNames boxes);
+      externalInterface = "enp5s0";
+    };
+    # Delete first so firewall reloads do not stack duplicate rules.
+    networking.firewall.extraCommands = lib.concatMapStringsSep "\n" (
+      name: rules "-D" (tap name) + "\n" + rules "-I" (tap name)
+    ) (lib.attrNames boxes);
+    networking.firewall.extraStopCommands = lib.concatMapStringsSep "\n" (name: rules "-D" (tap name)) (
+      lib.attrNames boxes
+    );
   };
-  systemd.services."microvm-virtiofsd@claudebox".unitConfig.RequiresMountsFor = [ shared ];
-  networking.nat = {
-    enable = true;
-    internalInterfaces = [ tap ];
-    externalInterface = "enp5s0";
-  };
-  # Delete first so firewall reloads do not stack duplicate rules.
-  networking.firewall.extraCommands = rules "-D" + "\n" + rules "-I";
-  networking.firewall.extraStopCommands = rules "-D";
 }
