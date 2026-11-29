@@ -126,6 +126,8 @@ let
       backend = "headless";
     };
     hardware.graphics.enable = true;
+    # Over ssh DISPLAY is unset and vglrun guesses the ssh client's address instead; :1 is the VM's only display.
+    environment.sessionVariables.DISPLAY = ":1";
     environment.systemPackages = [
       pkgs.virtualgl
       pkgs.mesa-demos
@@ -136,7 +138,7 @@ let
 
       The VM has a virgl GPU backed by the host's GTX 1080 Ti, which other VMs and Plex share. Run OpenGL apps
       (e.g. a Minecraft client) on display :1 through VirtualGL so they render on it and show up over VNC:
-      `DISPLAY=:1 vglrun -d /dev/dri/renderD128 <command>`. Check with `vglrun -d /dev/dri/renderD128 glxinfo -B`.
+      `vglrun -d egl <command>` (DISPLAY is already :1). Check with `vglrun -d egl glxinfo -B`.
       LWJGL dlopens libGL and X11, so the client's dev shell must put them (libGL, libX11, libXcursor, libXrandr,
       libXi, libXxf86vm, plus /run/opengl-driver/lib) on LD_LIBRARY_PATH.
     '';
