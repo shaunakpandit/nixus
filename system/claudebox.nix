@@ -1,6 +1,13 @@
 # Isolated microVMs where Claude runs with full permissions: internet plus home DNS only, no LAN/tailnet/host services
-# (nor each other). The host lists them in claudeboxes.<name>; adding one is a line there plus steps 2-4 below for it.
-# Below, <name> is the VM's name and <index> its claudeboxes.<name>.index.
+# (nor each other). The host lists them in claudebox.boxes.<name>; adding one is a line there plus steps 2-4 below for it.
+# Below, <name> is the VM's name and <index> its claudebox.boxes.<name>.index.
+#
+# Compute is pooled: every box sees claudebox.cpus vCPUs and claudebox.mem RAM, and claudebox.slice caps all of them together.
+# The balloon's free-page reporting hands memory a guest frees back to thoth, so idle boxes hold little.
+# shortcut: guest page cache is only returned under pressure (thoth swaps it); add DAMON reclaim in the guest if the slice keeps hitting MemoryHigh.
+#
+# gpu = true shares thoth's GPU (also used by Plex) through virgl: the guest's OpenGL is replayed on the host card.
+# This exposes virglrenderer and the host NVIDIA driver to a guest with root, a larger escape surface, so it's opt-in per box.
 #
 # One-time setup:
 # 1. Tailnet policy (login.tailscale.com > Access controls). Edit, don't replace the file:
@@ -54,7 +61,8 @@
 }:
 let
   inherit (lib) mkOption types;
-  boxes = config.claudeboxes;
+  cfg = config.claudebox;
+  inherit (cfg) boxes;
   tap = name: "vm-${name}";
   # Host side of the VM's ~/shared, owned by the host user (uid 1000 on both sides).
   shared = name: "/home/${config.var.username}/${name}";
@@ -111,10 +119,35 @@ let
     done
   '';
 
+  # Headless virtio-gpu-gl: qemu on thoth renders the guest's OpenGL with virglrenderer; VirtualGL shows it on Xvfb :1.
+  gpuGuest = {
+    microvm.graphics = {
+      enable = true;
+      backend = "headless";
+    };
+    hardware.graphics.enable = true;
+    environment.systemPackages = [
+      pkgs.virtualgl
+      pkgs.mesa-demos
+    ];
+    environment.etc."claude-code/CLAUDE.md".text = lib.mkAfter ''
+
+      ## GPU
+
+      The VM has a virgl GPU backed by the host's GTX 1080 Ti, which other VMs and Plex share. Run OpenGL apps
+      (e.g. a Minecraft client) on display :1 through VirtualGL so they render on it and show up over VNC:
+      `DISPLAY=:1 vglrun -d /dev/dri/renderD128 <command>`. Check with `vglrun -d /dev/dri/renderD128 glxinfo -B`.
+      LWJGL dlopens libGL and X11, so the client's dev shell must put them (libGL, libX11, libXcursor, libXrandr,
+      libXi, libXxf86vm, plus /run/opengl-driver/lib) on LD_LIBRARY_PATH.
+    '';
+  };
+
   guest = name: box: {
     microvm = {
       hypervisor = "qemu";
-      inherit (box) vcpu mem;
+      vcpu = cfg.cpus;
+      inherit (cfg) mem;
+      balloon = true;
       interfaces = [
         {
           type = "tap";
@@ -192,7 +225,8 @@ let
       inputs.home-manager.nixosModules.home-manager
       inputs.stylix.nixosModules.stylix
       ./stylix.nix
-    ];
+    ]
+    ++ lib.optional box.gpu gpuGuest;
     home-manager = {
       useGlobalPkgs = true;
       # /home persists, so files Claude or tools created there must not block activation.
@@ -395,38 +429,42 @@ in
 {
   imports = [ inputs.microvm.nixosModules.host ];
 
-  options.claudeboxes = mkOption {
-    description = "claudebox VMs by name (also the guest hostname and tailscale node name).";
-    default = { };
-    type = types.attrsOf (
-      types.submodule {
-        options = {
-          # Picks the VM's subnet 10.100.<index>.0/24 and MAC; never reuse one, or known_hosts and leases go stale.
-          index = mkOption { type = types.ints.u8; };
-          vcpu = mkOption {
-            type = types.ints.positive;
-            default = 2;
+  options.claudebox = {
+    # Pool shared by all boxes: each sees all of it, claudebox.slice caps their sum.
+    cpus = mkOption {
+      type = types.ints.positive;
+      default = 16;
+    };
+    # MiB. Headed Chrome on Xvfb alone wants a few GiB.
+    mem = mkOption {
+      type = types.ints.positive;
+      default = 32768;
+    };
+    boxes = mkOption {
+      description = "claudebox VMs by name (also the guest hostname and tailscale node name).";
+      default = { };
+      type = types.attrsOf (
+        types.submodule {
+          options = {
+            # Picks the VM's subnet 10.100.<index>.0/24 and MAC; never reuse one, or known_hosts and leases go stale.
+            index = mkOption { type = types.ints.u8; };
+            gpu = lib.mkEnableOption "the host GPU, shared through virgl";
           };
-          # MiB. Headed Chrome on Xvfb alone wants a few GiB.
-          mem = mkOption {
-            type = types.ints.positive;
-            default = 6144;
-          };
-        };
-      }
-    );
+        }
+      );
+    };
   };
 
   config = {
     assertions = [
       {
         assertion = lib.allUnique (lib.mapAttrsToList (_: box: box.index) boxes);
-        message = "claudeboxes: two VMs share an index; give each its own claudeboxes.<name>.index.";
+        message = "claudebox.boxes: two VMs share an index; give each its own claudebox.boxes.<name>.index.";
       }
     ]
     ++ lib.mapAttrsToList (name: _: {
       assertion = lib.stringLength (tap name) <= 15;
-      message = "claudeboxes.${name}: rename it to at most 12 characters; its tap ${tap name} exceeds the 15-character interface limit.";
+      message = "claudebox.boxes.${name}: rename it to at most 12 characters; its tap ${tap name} exceeds the 15-character interface limit.";
     }) boxes;
 
     microvm.vms = lib.mapAttrs (name: box: { config = guest name box; }) boxes;
@@ -465,10 +503,25 @@ in
         ];
       }
     ) boxes;
-    systemd.services = lib.mapAttrs' (
-      name: _:
-      lib.nameValuePair "microvm-virtiofsd@${name}" { unitConfig.RequiresMountsFor = [ (shared name) ]; }
-    ) boxes;
+    # MemoryHigh, not MemoryMax: over the pool, thoth reclaims and swaps instead of OOM-killing a whole VM.
+    systemd.slices.claudebox.sliceConfig = {
+      CPUQuota = "${toString (cfg.cpus * 100)}%";
+      MemoryHigh = "${toString cfg.mem}M";
+    };
+    systemd.services =
+      lib.mapAttrs' (
+        name: _:
+        lib.nameValuePair "microvm-virtiofsd@${name}" { unitConfig.RequiresMountsFor = [ (shared name) ]; }
+      ) boxes
+      # On the template: every microVM on the host is a claudebox.
+      // {
+        "microvm@".serviceConfig.Slice = "claudebox.slice";
+      };
+    # qemu (user microvm) opens the host GPU's render node for virgl.
+    users.users.microvm.extraGroups = lib.mkIf (lib.any (box: box.gpu) (lib.attrValues boxes)) [
+      "render"
+      "video"
+    ];
     networking.nat = {
       enable = true;
       internalInterfaces = map tap (lib.attrNames boxes);

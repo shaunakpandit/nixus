@@ -17,11 +17,10 @@
 
   boot.kernelPackages = pkgs.linuxPackages_latest;
 
-  # Modpack dev servers (Gradle plus a server JVM) next to headed Chrome froze it at 2 vCPUs / 6 GiB.
-  claudeboxes.claudebox = {
+  # GPU for running the modpack client.
+  claudebox.boxes.claudebox = {
     index = 0;
-    vcpu = 8;
-    mem = 16384;
+    gpu = true;
   };
 
   # Lets t14 use thoth as a remote builder (see nix.buildMachines in hosts/t14/configuration.nix).
