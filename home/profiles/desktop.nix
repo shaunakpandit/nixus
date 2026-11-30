@@ -7,6 +7,7 @@
     ../librewolf.nix
     ../waybar.nix
     ../fuzzel.nix
+    ../dunst.nix
     ../feh.nix
     ../sioyek.nix
     ../easyeffects.nix
