@@ -8,6 +8,7 @@
     ../waybar.nix
     ../fuzzel.nix
     ../dunst.nix
+    ../capture.nix
     ../feh.nix
     ../sioyek.nix
     ../easyeffects.nix
