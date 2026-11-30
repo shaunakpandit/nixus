@@ -42,6 +42,7 @@ in
           "network"
           "pulseaudio"
           "backlight"
+          "idle_inhibitor"
         ])
         (lib.mkAfter [
           "disk"
@@ -108,6 +109,13 @@ in
       "disk" = {
         format = "{used}";
       };
+
+      # Caffeine: while on, swayidle's screen-off and suspend never fire (home/idle.nix).
+      "idle_inhibitor" = {
+        format = "☕";
+        tooltip-format-activated = "Staying awake";
+        tooltip-format-deactivated = "Idle sleep on";
+      };
     };
     style = ''
       * {
@@ -118,7 +126,13 @@ in
           border-radius: 0px;
           border-bottom: 0px solid transparent;
           box-shadow: none;
-      } 
+      }
+      #idle_inhibitor.activated {
+        color: #${c.base0A};
+      }
+      #idle_inhibitor.deactivated {
+        opacity: 0.5;
+      }
     '';
   };
 }

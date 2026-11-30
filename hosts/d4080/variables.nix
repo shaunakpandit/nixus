@@ -3,5 +3,6 @@
   var = {
     hostname = "d4080";
     username = "void";
+    idleSleep = "suspend-then-hibernate";
   };
 }

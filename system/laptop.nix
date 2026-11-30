@@ -1,4 +1,18 @@
-_: {
+{ pkgs, ... }:
+let
+  # The lid taps the touchpad as it closes, waking the laptop right after it suspends.
+  # The input node has no wakeup flag, so walk up to the device (i2c, serio, usb) that has one.
+  disableWakeup = pkgs.writeShellScript "disable-touchpad-wakeup" ''
+    device=$1
+    until [ -e "$device/power/wakeup" ] || [ -z "$device" ]; do device=''${device%/*}; done
+    if [ -e "$device/power/wakeup" ]; then echo disabled > "$device/power/wakeup"; fi
+  '';
+in
+{
+  services.udev.extraRules = ''
+    ACTION=="add", SUBSYSTEM=="input", KERNEL=="event*", ENV{ID_INPUT_TOUCHPAD}=="1", RUN+="${disableWakeup} /sys%p"
+  '';
+
   hardware.trackpoint = {
     enable = true;
     sensitivity = 50;

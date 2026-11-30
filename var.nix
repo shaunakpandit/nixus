@@ -17,6 +17,14 @@ in
       type = types.bool;
       default = false;
     };
+    # systemctl verb for idle sleep; suspend-then-hibernate waits Sleep.HibernateDelaySec before hibernating.
+    idleSleep = mkOption {
+      type = types.enum [
+        "suspend"
+        "suspend-then-hibernate"
+      ];
+      default = "suspend";
+    };
     rebuildCommand = mkOption {
       type = types.str;
       default = "sudo nixos-rebuild switch --flake ~/dev/nixus#${config.var.hostname}";

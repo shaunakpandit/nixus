@@ -16,6 +16,9 @@
   # The kernel is cached but the nvidia module for it builds locally
   boot.kernelPackages = pkgs.cachyosKernels.linuxPackages-cachyos-latest-lto-zen4;
 
+  # Idle suspend (home/idleSuspend.nix) hibernates after this long asleep.
+  systemd.sleep.settings.Sleep.HibernateDelaySec = "15min";
+
   users.users.${config.var.username}.extraGroups = [ "input" ];
 
   fonts.packages = with pkgs; [

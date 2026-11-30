@@ -17,7 +17,7 @@ in
       # interrupted. Desktops have no battery, and systemd-ac-power reports AC there.
       command =
         lib.optionalString config.var.suspendOnBatteryOnly "${systemd}/systemd-ac-power || "
-        + "${systemd}/systemctl suspend";
+        + "${systemd}/systemctl ${config.var.idleSleep}";
     }
   ];
 }
