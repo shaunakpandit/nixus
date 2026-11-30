@@ -1,0 +1,14 @@
+--- a/src/manage/client.c	2026-11-30 16:50:10.256970362 -0500
++++ b/src/manage/client.c	2026-11-30 16:50:10.270263985 -0500
+@@ -3386,7 +3386,10 @@
+ 		/* Make sure window actually overlaps with the monitor */
+ 		reset_foreign_tolevel(c, oldmon, m);
+ 		resize(c, c->geom, (ResizeOpts){.interact = 0});
+-		client_reset_mon_tags(c, m, newtags);
++		/* A hidden scratchpad or minimized window has no tags; giving it the
++		 * new monitor's tags would show it when its monitor disconnects. */
++		if (!(c->is_in_scratchpad && !c->tags && !newtags))
++			client_reset_mon_tags(c, m, newtags);
+ 		check_match_tag_floating_rule(c, m);
+ 		tag_ratio_state_seed_client(c);
+ 		client_set_floating(c, c->isfloating, false);

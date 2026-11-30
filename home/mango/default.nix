@@ -1,5 +1,6 @@
 {
   config,
+  osConfig,
   pkgs,
   inputs,
   ...
@@ -21,6 +22,8 @@ in
   # for definition
   wayland.windowManager.mango = {
     enable = true;
+    # the patched build from system/mango.nix
+    inherit (osConfig.programs.mango) package;
 
     systemd.variables = [
       "--all"
