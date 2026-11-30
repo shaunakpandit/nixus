@@ -16,7 +16,7 @@
       # darkreader: eimadpbcbfnmbkopoojfekhnkhdbieeh
       {
         id = "eimadpbcbfnmbkopoojfekhnkhdbieeh";
-        hash = "sha256-7jjyDR1QeJ9LSCyaGl2tq1mbhoL9Kn37feIfroVhuRg=";
+        hash = "sha256-C3hXrpL9Ouq0KSu3VaoPEI3mtovBLxjQyH/nV83UCp0=";
       }
 
       # vimium: dbepggeogbaibhgnhhndojpepiihcmeb
