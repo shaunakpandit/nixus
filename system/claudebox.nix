@@ -327,6 +327,8 @@ let
         "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAICmL0OiFEZ/l2usxzvKkje514gDkfUg6JpArW7CoguxX shaunakdpandit@gmail.com"
         # void@t14
         "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOST1BDY81RViIwoRqex1mYipRpRdDf3fwBgUAYmusVS shaunakdpandit@gmail.com"
+        # d4080
+        "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIN0OZl5eLygv+nEhrKMyVCgnsl5Pu01xAu1fUh6zXq3C shaunakdpandit@gmail.com"
       ];
     };
     security.sudo.wheelNeedsPassword = false;
