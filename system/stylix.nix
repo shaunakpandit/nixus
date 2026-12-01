@@ -1,8 +1,8 @@
 # Colors, wallpaper, fonts and cursor. The palette and wallpaper come from a file in themes/,
-# picked per host with `theme = "<file name>";` (default below). A theme file is a function of
-# { wallpapers } (the catalog in themes/wallpapers.nix) returning:
+# picked per host with `var.theme = "<file name>";`, and the font with `var.font` (both in var.nix).
+# A theme file is a function of { wallpapers } (the catalog in themes/wallpapers.nix) returning:
 #   scheme     tinted-theming scheme name (github.com/tinted-theming/schemes), or base00..base0F hex
-#   polarity   "dark" or "light"
+#   polarity   "dark" or "light"; also picks Claude Code's light or dark ANSI theme
 #   wallpaper  wallpapers.<name>, or named roles { main = wallpapers.shiri2; wide = wallpapers.glass; }
 #              that hosts assign to outputs with var.monitors
 #              (stylix and unassigned outputs use main)
@@ -15,7 +15,8 @@
 #              { plugin = "black-metal-theme-neovim"; module = "black-metal"; options = { theme = "immortal"; }; }
 #              plugin is a pkgs.vimPlugins name; require(module).setup(options) runs, then
 #              require(module).load(), or :colorscheme <colorscheme> when that is set
-# Modules read the selected theme as config.lib.theme, next to config.lib.stylix.colors.
+# Modules read the selected theme as config.lib.theme, next to config.lib.stylix.colors, and
+# every theme, with its base16 colors as `palette`, as config.lib.themes.<name> (NixOS only).
 {
   config,
   lib,
@@ -23,64 +24,49 @@
   ...
 }:
 let
-  themeFiles = lib.mapAttrs' (
-    file: _: lib.nameValuePair (lib.removeSuffix ".nix" file) ../themes/${file}
-  ) (builtins.removeAttrs (builtins.readDir ../themes) [ "wallpapers.nix" ]);
-
-  file = import themeFiles.${config.theme} {
-    wallpapers = import ../themes/wallpapers.nix { inherit (pkgs) fetchurl; };
-  };
-  theme = {
-    colors = { };
-    ghostty = { };
-    ansi = { };
-    nvim = { };
-  }
-  // file
-  // {
-    wallpaper = if lib.isDerivation file.wallpaper then { main = file.wallpaper; } else file.wallpaper;
-  };
-
-  # deadnix: skip
-  lilex = {
-    package = pkgs.nerd-fonts.lilex;
-    name = "Lilex Nerd Font";
-  };
-  zed = {
-    package = pkgs.nerd-fonts.zed-mono;
-    name = "ZedMono Nerd Font";
-  };
-  # deadnix: skip
-  iosevka = {
-    package = pkgs.nerd-fonts.iosevka;
-    name = "Iosevka Nerd Font";
-  };
-  # deadnix: skip
-  space = {
-    package = pkgs.nerd-fonts.space-mono;
-    name = "SpaceMono Nerd Font";
-  };
+  wallpapers = import ../themes/wallpapers.nix { inherit (pkgs) fetchurl; };
+  load =
+    name:
+    let
+      file = import ../themes/${name}.nix { inherit wallpapers; };
+    in
+    {
+      colors = { };
+      ghostty = { };
+      ansi = { };
+      nvim = { };
+    }
+    // file
+    // {
+      scheme =
+        if builtins.isString file.scheme then
+          "${pkgs.base16-schemes}/share/themes/${file.scheme}.yaml"
+        else
+          file.scheme;
+      wallpaper = if lib.isDerivation file.wallpaper then { main = file.wallpaper; } else file.wallpaper;
+    };
+  theme = load config.var.theme;
 in
 {
-  options.theme = lib.mkOption {
-    type = lib.types.enum (builtins.attrNames themeFiles);
-    default = "black-metal-immortal";
-    description = "A file in themes/, without .nix.";
-  };
+  # claudebox imports this file without a base profile.
+  imports = [ ../var.nix ];
 
   config = {
     lib.theme = theme;
+    lib.themes = lib.genAttrs config.var.themes (
+      name:
+      let
+        other = load name;
+      in
+      other // { palette = (config.stylix.base16.mkSchemeAttrs other.scheme).override other.colors; }
+    );
 
     # docs: https://nix-community.github.io/stylix/
     stylix = {
       enable = true;
       # Stylix master lags nixos-unstable's release number after each branch-off; home-manager inherits this.
       enableReleaseChecks = false;
-      base16Scheme =
-        if builtins.isString theme.scheme then
-          "${pkgs.base16-schemes}/share/themes/${theme.scheme}.yaml"
-        else
-          theme.scheme;
+      base16Scheme = theme.scheme;
       override = theme.colors;
       # Qt picks icons.dark only when this is "dark".
       inherit (theme) polarity;
@@ -93,11 +79,9 @@ in
         light = "Papirus-Light";
       };
       fonts = {
-        serif = zed;
-
-        sansSerif = zed;
-
-        monospace = zed;
+        serif = config.var.font;
+        sansSerif = config.var.font;
+        monospace = config.var.font;
 
         emoji = {
           package = pkgs.noto-fonts-color-emoji;

@@ -3,5 +3,7 @@
   var = {
     hostname = "rama";
     username = "icarus";
+    theme = "black-metal-immortal";
+    font = "zed-mono";
   };
 }

@@ -22,6 +22,7 @@
   };
   polarity = "dark";
   wallpaper = wallpapers.dome;
+  # Cursor: pink from https://brand.hackernoon.com/visual-assets/color-palettes
   ghostty = {
     cursor-color = "5DCD9A"; # cursor
     cursor-text = "191D23"; # normal_bg

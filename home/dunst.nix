@@ -1,7 +1,18 @@
 # Notification daemon; colors and font come from stylix
-{ lib, pkgs, ... }:
+{
+  config,
+  lib,
+  pkgs,
+  ...
+}:
 {
   services.dunst.enable = true;
+  # Stylix frames normal notifications in base0D, which limited-palette themes keep gray; use the
+  # theme's highlight instead.
+  services.dunst.settings.urgency_normal = lib.mapAttrs (_: lib.mkForce) {
+    frame_color = "#${config.lib.stylix.colors.base0B}";
+    highlight = "#${config.lib.stylix.colors.base0B}";
+  };
 
   # cliamp's notify API looks up notify-send on PATH
   home.packages = [ pkgs.libnotify ];

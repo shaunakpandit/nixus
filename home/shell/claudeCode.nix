@@ -4,8 +4,57 @@
   pkgs,
   ...
 }:
+let
+  inherit (config.lib.stylix) colors;
+  # The theme's own green and red: black-metal themes keep them in the Neovim plugin's diagnostics,
+  # since their base0B and base08 (ANSI green and red) are other accents.
+  themeColors = config.lib.theme.nvim.options.colors or { };
+  added = lib.removePrefix "#" (themeColors.diag_green or colors.base0B);
+  removed = lib.removePrefix "#" (themeColors.diag_red or colors.base08);
+  # `amount` of `hex`, saturated 3x, over the background, as Claude Code's rgb(). A faint but
+  # saturated tint shows the hue while barely moving the lightness, so dim comments stay readable.
+  tint =
+    amount: hex:
+    let
+      channels =
+        source:
+        map (offset: lib.fromHexString (builtins.substring offset 2 source)) [
+          0
+          2
+          4
+        ];
+      color = channels hex;
+      mean = lib.foldl' builtins.add 0 color / 3.0;
+      saturated = map (channel: lib.max 0 (lib.min 255 (mean + 3 * (channel - mean)))) color;
+      blend =
+        background: channel: toString (builtins.floor (background * (1 - amount) + channel * amount + 0.5));
+    in
+    "rgb(${lib.concatStringsSep "," (lib.zipListsWith blend (channels colors.base00) saturated)})";
+in
 {
   imports = [ ./claudeCodeBase.nix ];
+
+  # ANSI mode takes the terminal's (stylix's) colors. Highlights get the theme's accents instead,
+  # since limited-palette themes keep ANSI blue, magenta and cyan gray, and diffs its green and red.
+  home.file.".claude/themes/stylix.json".text = builtins.toJSON {
+    name = "Stylix";
+    base = "${config.lib.theme.polarity}-ansi";
+    overrides = {
+      suggestion = "#${colors.base0B}";
+      permission = "#${colors.base0B}";
+      remember = "#${colors.base0B}";
+      ide = "#${colors.base0B}";
+      planMode = "#${colors.base0A}";
+      autoAccept = "#${colors.base0A}";
+      bashBorder = "#${colors.base0A}";
+      diffAdded = tint 0.1 added;
+      diffRemoved = tint 0.1 removed;
+      diffAddedDimmed = tint 0.05 added;
+      diffRemovedDimmed = tint 0.05 removed;
+      diffAddedWord = tint 0.2 added;
+      diffRemovedWord = tint 0.2 removed;
+    };
+  };
 
   programs.claude-code = {
     enable = true;
@@ -282,7 +331,7 @@
       };
 
       enableAllProjectMcpServers = false;
-      theme = "dark";
+      theme = "custom:stylix";
     };
   };
 }

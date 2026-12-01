@@ -139,7 +139,13 @@ let
     in
     "${round hue} ${round (saturation * 100)} ${round (lightness * 100)}";
 
-  colors = config.lib.stylix.colors;
+  glanceTheme = theme: {
+    light = theme.polarity == "light";
+    background-color = hsl theme.palette.base00;
+    primary-color = hsl theme.palette.base0B;
+    positive-color = hsl theme.palette.base0B;
+    negative-color = hsl theme.palette.base08;
+  };
 
   # Links only; the services on rama and the pis aren't checked by gatus.
   linkedServices = thothServices ++ [
@@ -158,11 +164,9 @@ let
   ];
 
   glanceConfig = yaml.generate "glance.yml" {
-    theme = {
-      background-color = hsl colors.base00;
-      primary-color = hsl colors.base0B;
-      positive-color = hsl colors.base0B;
-      negative-color = hsl colors.base08;
+    # Defaults to thoth's theme; each browser can pick any repo theme in glance's theme picker (kept in a cookie).
+    theme = glanceTheme config.lib.themes.${config.var.theme} // {
+      presets = lib.mapAttrs (_: glanceTheme) config.lib.themes;
     };
     pages = [
       {

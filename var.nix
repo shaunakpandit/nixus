@@ -1,13 +1,58 @@
 # Per-host values, set in hosts/<host>/variables.nix and read as config.var.* by NixOS and
 # home-manager modules alike. Typed, so a misspelled or missing value fails evaluation.
-{ config, lib, ... }:
+{
+  config,
+  lib,
+  pkgs,
+  ...
+}:
 let
   inherit (lib) mkOption types;
+
+  fonts = {
+    lilex = {
+      package = pkgs.nerd-fonts.lilex;
+      name = "Lilex Nerd Font";
+    };
+    zed-mono = {
+      package = pkgs.nerd-fonts.zed-mono;
+      name = "ZedMono Nerd Font";
+    };
+    iosevka = {
+      package = pkgs.nerd-fonts.iosevka;
+      name = "Iosevka Nerd Font";
+    };
+    space-mono = {
+      package = pkgs.nerd-fonts.space-mono;
+      name = "SpaceMono Nerd Font";
+    };
+  };
 in
 {
   options.var = {
     hostname = mkOption { type = types.str; };
     username = mkOption { type = types.str; };
+    # A file in themes/, without .nix; system/stylix.nix documents the format.
+    theme = mkOption {
+      type = types.enum config.var.themes;
+      default = "black-metal-immortal";
+    };
+    themes = mkOption {
+      type = types.listOf types.str;
+      readOnly = true;
+      default = map (lib.removeSuffix ".nix") (
+        lib.filter (file: lib.hasSuffix ".nix" file && file != "wallpapers.nix") (
+          builtins.attrNames (builtins.readDir ./themes)
+        )
+      );
+      description = "Every theme file's name; read, don't set.";
+    };
+    # A name from the fonts list above; reads back as the stylix font { package, name }.
+    font = mkOption {
+      type = types.enum (builtins.attrNames fonts);
+      default = "zed-mono";
+      apply = name: fonts.${name};
+    };
     # xkb_rules_options for mango, e.g. "caps:ctrl_modifier".
     remap = mkOption {
       type = types.str;

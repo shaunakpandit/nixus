@@ -188,19 +188,17 @@ in
   themes =
     let
       render =
-        file:
+        name:
         let
           home =
             (hosts.t14.extendModules {
-              modules = [ { theme = lib.removeSuffix ".nix" file; } ];
+              modules = [ { var.theme = lib.mkForce name; } ];
             }).config.home-manager.users.void;
         in
-        "${file} ${toString (builtins.attrValues home.lib.theme.wallpaper)} ${builtins.toJSON home.programs.ghostty.themes.stylix} ${builtins.toJSON home.programs.ghostty.settings} ${home.programs.nvf.settings.vim.builtLuaConfigRC}";
+        "${name} ${toString (builtins.attrValues home.lib.theme.wallpaper)} ${builtins.toJSON home.programs.ghostty.themes.stylix} ${builtins.toJSON home.programs.ghostty.settings} ${home.programs.nvf.settings.vim.builtLuaConfigRC}";
     in
     pkgs.writeText "themes" (
-      lib.concatMapStringsSep "\n" render (
-        builtins.attrNames (builtins.removeAttrs (builtins.readDir (src + "/themes")) [ "wallpapers.nix" ])
-      )
+      lib.concatMapStringsSep "\n" render hosts.t14.config.var.themes
       + toString (builtins.attrValues (import ./themes/wallpapers.nix { inherit (pkgs) fetchurl; }))
     );
 }

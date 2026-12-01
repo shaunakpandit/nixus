@@ -18,8 +18,8 @@ in
 
   # Translucent windows and bar; mango blurs behind both (blur, blur_layer).
   wayland.windowManager.mango.settings = {
-    focused_opacity = 0.96;
-    unfocused_opacity = 0.93;
+    focused_opacity = 0.93;
+    unfocused_opacity = 0.87;
   };
   # mangobar colors are #RRGGBBAA; appended so it overrides the shared #bar rules.
   xdg.configFile."mangobar/style.css".text =
