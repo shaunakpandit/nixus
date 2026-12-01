@@ -81,6 +81,7 @@
           "Glob"
           "Grep"
           "WebSearch"
+          "WebFetch"
           # fff MCP, loaded through home-manager's generated "hm" plugin.
           "mcp__plugin_hm_fff"
 
@@ -247,8 +248,6 @@
           "Bash(mtp-newfolder:*)"
           "Bash(mtp-reset:*)"
           "Bash(mtp-emptyfolders:*)"
-
-          "WebFetch"
 
           "Bash(sudo:*)"
         ];
