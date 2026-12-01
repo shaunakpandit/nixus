@@ -12,6 +12,9 @@
   # Load nvidia driver for Xorg and Wayland
   services.xserver.videoDrivers = [ "nvidia" ];
 
+  # GTK4's default Vulkan renderer hangs when NVIDIA outputs vanish on DPMS-off/resume (froze Ghostty)
+  environment.sessionVariables.GSK_RENDERER = "ngl";
+
   # from CachyOS: skip zeroing system memory before handing it to the GPU
   boot.extraModprobeConfig = "options nvidia NVreg_InitializeSystemMemoryAllocations=0";
 
