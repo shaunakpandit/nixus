@@ -71,6 +71,22 @@ in
     ]) "containers/pihole.nix no longer catches a host that resolves only through itself.";
     pkgs.emptyFile;
 
+  # The Proton Drive outage: home-manager's rclone `secrets` stored the base32 OTP seed unobscured,
+  # so the mount never started. Put it back there and require the assertion to fire.
+  protondrive-obscured-secrets =
+    assert lib.assertMsg (lib.any
+      (assertion: !assertion.assertion && lib.hasInfix "home/protondrive.nix" assertion.message)
+      (hosts.d4080.extendModules {
+        modules = [
+          {
+            home-manager.users.void.programs.rclone.remotes.protondrive.secrets.otp_secret_key =
+              "/run/secrets/x";
+          }
+        ];
+      }).config.assertions
+    ) "home/protondrive.nix no longer catches password fields passed through programs.rclone secrets.";
+    pkgs.emptyFile;
+
   # The glance outage: containers reach each other through the host's address, and that traffic
   # goes through the NixOS firewall even though LAN traffic to the same ports doesn't. On every host,
   # each published container port must be open.
