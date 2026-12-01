@@ -24,9 +24,9 @@ let
         busctl --user set-property "''${temperature[@]}" q "$target"
         pkill -RTMIN+${toString signal} mangobar || true
       elif [ "$current" -lt 6500 ]; then
-        echo "🌙"
+        echo "🌕"
       else
-        echo "☀"
+        echo "🌞"
       fi
     '';
   };

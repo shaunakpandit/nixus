@@ -50,9 +50,13 @@ in
 
     services.mangobar = {
       enable = true;
-      # Bottom anchoring, one rounded #bar background, no brightness without a backlight.
+      # Bottom anchoring, one rounded #bar background, no brightness without a backlight;
+      # the window module can show the focused app's icon.
       package = inputs.mangobar.packages.${pkgs.stdenv.hostPlatform.system}.default.overrideAttrs (old: {
-        patches = (old.patches or [ ]) ++ [ ../packages/mangobar-floating-bottom.patch ];
+        patches = (old.patches or [ ]) ++ [
+          ../packages/mangobar-floating-bottom.patch
+          ../packages/mangobar-window-icon.patch
+        ];
       });
       inherit (config.mangobar) settings;
     };
@@ -106,13 +110,16 @@ in
         overview-label = "OVERVIEW";
       };
 
-      window.max-length = 400;
+      window = {
+        icon = true;
+        icon-size = 20;
+      };
 
       clock.format = "%Y-%m-%d %H:%M";
 
       cpu = {
         interval = 1;
-        format = "{usage}% ";
+        format = "{usage}% 󰻠";
       };
 
       network = {
@@ -133,7 +140,7 @@ in
       # The built-in memory module only has a percentage; this matches waybar's used GiB.
       "custom/memory" = {
         exec = "${pkgs.writeShellScript "bar-memory" ''
-          ${lib.getExe pkgs.gawk} '/^MemTotal/ { t = $2 } /^MemAvailable/ { a = $2 } END { printf "%.2fGB \n", (t - a) / 1048576 }' /proc/meminfo
+          ${lib.getExe pkgs.gawk} '/^MemTotal/ { t = $2 } /^MemAvailable/ { a = $2 } END { printf "%.2fGB 󰍛\n", (t - a) / 1048576 }' /proc/meminfo
         ''}";
         interval = 1;
       };
