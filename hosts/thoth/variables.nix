@@ -3,7 +3,7 @@
   var = {
     hostname = "thoth";
     username = "hugh";
-    theme = "blackmetal-proton";
+    theme = "darkmetal-proton";
     font = "zed-mono";
   };
 }
