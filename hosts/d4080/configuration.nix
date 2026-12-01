@@ -1,4 +1,9 @@
-{ config, pkgs, ... }:
+{
+  config,
+  lib,
+  pkgs,
+  ...
+}:
 {
   imports = [
     ./variables.nix
@@ -19,6 +24,13 @@
 
   # Idle suspend (home/idleSuspend.nix) hibernates after this long asleep.
   systemd.sleep.settings.Sleep.HibernateDelaySec = "15min";
+
+  # Wake-on-LAN so `ssh d4080` can wake it (home/shell/shell.nix). Waking from hibernate also needs
+  # the BIOS to allow PCIe wake with ErP off. networking.interfaces.<name>.wakeOnLan matches the
+  # kernel's original name (eth0), not enp7s0, so it never applies; match the MAC instead.
+  services.udev.extraRules = ''
+    ACTION=="add", SUBSYSTEM=="net", ATTR{address}=="${config.var.homelab.d4080Mac}", RUN+="${lib.getExe pkgs.ethtool} -s $name wol g"
+  '';
 
   users.users.${config.var.username}.extraGroups = [ "input" ];
 

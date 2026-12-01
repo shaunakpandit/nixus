@@ -4,6 +4,30 @@
   pkgs,
   ...
 }:
+let
+  # ProxyCommand for a host that sleeps: Wake-on-LAN it until sshd answers, then hand ssh the connection.
+  sshWake = pkgs.writeShellApplication {
+    name = "ssh-wake";
+    runtimeInputs = [
+      pkgs.netcat
+      pkgs.wakeonlan
+    ];
+    text = ''
+      host=$1 port=$2 mac=$3
+      up() { nc -z -w 1 "$host" "$port" 2>/dev/null; }
+      if ! up; then
+        echo "waking $host..." >&2
+        # resume from hibernate takes a while; stdout is ssh's connection, so keep wakeonlan off it
+        for _ in {1..90}; do
+          wakeonlan "$mac" >/dev/null
+          up && break
+          sleep 1
+        done
+      fi
+      exec nc "$host" "$port"
+    '';
+  };
+in
 {
   imports = [ ./tmux.nix ];
 
@@ -138,6 +162,12 @@
       "github.com" = {
         User = "git";
         IdentityFile = "~/.ssh/id_ed25519";
+      };
+      # Sleeps when idle (hosts/d4080); ssh wakes it first. LAN only: the packet is a local broadcast.
+      "d4080 ${config.var.homelab.d4080}" = {
+        HostName = config.var.homelab.d4080;
+        User = "void";
+        ProxyCommand = "${lib.getExe sshWake} %h %p ${config.var.homelab.d4080Mac}";
       };
       # LAN: jump through thoth to the VM's tap address (system/claudebox.nix)
       claudebox = {

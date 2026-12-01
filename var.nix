@@ -62,6 +62,11 @@ in
       type = types.bool;
       default = false;
     };
+    # Turn the screens off after 5 idle minutes, before idle sleep.
+    idleScreenOff = mkOption {
+      type = types.bool;
+      default = true;
+    };
     # systemctl verb for idle sleep; suspend-then-hibernate waits Sleep.HibernateDelaySec before hibernating.
     idleSleep = mkOption {
       type = types.enum [
