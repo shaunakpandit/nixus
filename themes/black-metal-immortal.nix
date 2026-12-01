@@ -16,5 +16,21 @@
     selection-background = "333333";
   };
   ansi."6" = "base0B";
-  nvim = ''require("plugins.blackmetal")'';
+  # https://github.com/metalelf0/black-metal-theme-neovim
+  nvim = {
+    plugin = "black-metal-theme-neovim";
+    module = "black-metal";
+    options = {
+      theme = "immortal";
+      colors = {
+        alt = "#5E77A3";
+        alt_bg = "#1b161f";
+        diag_red = "#c48282";
+        diag_yellow = "#e8b589";
+        diag_green = "#b4d4cf";
+        # Upstream darkened this to #222222 in 2.2.0; keeps menus and search as they were.
+        visual = "#333333";
+      };
+    };
+  };
 }

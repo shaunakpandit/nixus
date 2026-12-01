@@ -233,11 +233,13 @@ let
       useGlobalPkgs = true;
       # /home persists, so files Claude or tools created there must not block activation.
       backupFileExtension = "hm-backup";
+      # home/nvim imports nvf's module from inputs.
+      extraSpecialArgs = { inherit inputs; };
       users.claude = {
         imports = [
           ../home/shell/claudeCodeBase.nix
           ../home/shell/tmux.nix
-          ../home/shell/nvim.nix
+          ../home/nvim
         ];
         # Lets home.shellAliases (tm, tmm, tmn) reach the login shell.
         programs.bash.enable = true;

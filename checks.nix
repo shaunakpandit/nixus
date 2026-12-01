@@ -179,9 +179,7 @@ in
               modules = [ { theme = lib.removeSuffix ".nix" file; } ];
             }).config.home-manager.users.void;
         in
-        "${file} ${toString (builtins.attrValues home.lib.theme.wallpaper)} ${builtins.toJSON home.programs.ghostty.themes.stylix} ${builtins.toJSON home.programs.ghostty.settings} ${
-          home.xdg.configFile."nvim/lua/theme.lua".text
-        }";
+        "${file} ${toString (builtins.attrValues home.lib.theme.wallpaper)} ${builtins.toJSON home.programs.ghostty.themes.stylix} ${builtins.toJSON home.programs.ghostty.settings} ${home.programs.nvf.settings.vim.builtLuaConfigRC}";
     in
     pkgs.writeText "themes" (
       lib.concatMapStringsSep "\n" render (

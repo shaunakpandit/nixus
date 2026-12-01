@@ -26,8 +26,4 @@
     cursor-color = "5DCD9A"; # cursor
     cursor-text = "191D23"; # normal_bg
   };
-  nvim = ''
-    require("plugins.techbase")
-    vim.cmd.colorscheme("techbase")
-  '';
 }

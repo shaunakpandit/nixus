@@ -11,7 +11,10 @@
 #              cursor-text = "000000"; selection-background = "333333"; }; unset keys keep
 #              stylix's (cursor-color base05, selection-background base02)
 #   ansi       optional terminal palette overrides, ANSI index -> slot, e.g. { "6" = "base0B"; }
-#   nvim       optional Lua that loads a Neovim colorscheme; stylix's base16 colors otherwise
+#   nvim       optional Neovim colorscheme plugin in place of stylix's base16 one, e.g.
+#              { plugin = "black-metal-theme-neovim"; module = "black-metal"; options = { theme = "immortal"; }; }
+#              plugin is a pkgs.vimPlugins name; require(module).setup(options) runs, then
+#              require(module).load(), or :colorscheme <colorscheme> when that is set
 # Modules read the selected theme as config.lib.theme, next to config.lib.stylix.colors.
 {
   config,
@@ -31,7 +34,7 @@ let
     colors = { };
     ghostty = { };
     ansi = { };
-    nvim = "";
+    nvim = { };
   }
   // file
   // {
