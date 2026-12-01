@@ -16,5 +16,4 @@
     selection-background = "333333";
   };
   ansi."6" = "base0B";
-  nvim = ''require("plugins.blackmetal")'';
 }

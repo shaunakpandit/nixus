@@ -127,7 +127,7 @@ home/profiles/       base, desktop, work          (home-manager)
 system/ home/        one feature per file; importing it turns it on
 containers/          OCI containers for the servers
 packages/            custom derivations
-dots/                raw config files linked into ~/.config (nvim, cliamp)
+dots/                raw config files linked into ~/.config (cliamp)
 themes/              one theme per file: scheme, wallpaper, overrides
 secrets/             sops-encrypted secrets, one file per host
 ```
@@ -194,11 +194,11 @@ To add a container: create `containers/<name>.nix` (`virtualisation.oci-containe
 
 ## Theming
 
-Stylix (`system/stylix.nix`) sets colors, fonts and the cursor for everything; home modules read `config.lib.stylix.colors` instead of hardcoding hex. The palette and wallpaper come from a theme, one file in `themes/`, and a host picks one with `theme = "techbase";` in its `configuration.nix` (default `black-metal-immortal`). A theme names a [tinted-theming scheme](https://github.com/tinted-theming/schemes) or declares its own base16 colors, plus a wallpaper (`wallpapers.dome`, named in the catalog `themes/wallpapers.nix`, which pins each file in the wallpapers repo by hash) or a set of named ones (`{ main = wallpapers.shiri2; wide = wallpapers.glass; }`) that a host assigns to outputs with `var.monitors`, and optionally a terminal cursor, terminal color overrides, and the Lua that loads a Neovim colorscheme. The fields are documented at the top of `system/stylix.nix`; modules that style what stylix can't reach read the theme as `config.lib.theme`.
+Stylix (`system/stylix.nix`) sets colors, fonts and the cursor for everything; home modules read `config.lib.stylix.colors` instead of hardcoding hex. The palette and wallpaper come from a theme, one file in `themes/`, and a host picks one with `theme = "techbase";` in its `configuration.nix` (default `black-metal-immortal`). A theme names a [tinted-theming scheme](https://github.com/tinted-theming/schemes) or declares its own base16 colors, plus a wallpaper (`wallpapers.dome`, named in the catalog `themes/wallpapers.nix`, which pins each file in the wallpapers repo by hash) or a set of named ones (`{ main = wallpapers.shiri2; wide = wallpapers.glass; }`) that a host assigns to outputs with `var.monitors`, and optionally a terminal cursor and terminal color overrides. The fields are documented at the top of `system/stylix.nix`; modules that style what stylix can't reach read the theme as `config.lib.theme`.
 
 ## Neovim
 
-Config is in `dots/nvim`, using Neovim's built-in `vim.pack` and `vim.lsp.enable`. Language servers and formatters come from Nix (`home/shell/nvim.nix`); to add an LSP, add its package there and its name to `dots/nvim/lua/lsp.lua`.
+Config is in `home/nvim/`, written in Nix with [nvf](https://github.com/NotAShelf/nvf). Plugins come from nixpkgs and lazy-load through lz.n (`plugins.nix`); colors come from stylix. To add an LSP, add its package to `vim.extraPackages` and its [nvim-lspconfig](https://github.com/neovim/nvim-lspconfig/tree/master/lsp) name to `vim.lsp.servers` in `home/nvim/default.nix`. Run `nvf-print-config` to see the generated init.lua.
 
 ## Commands
 
