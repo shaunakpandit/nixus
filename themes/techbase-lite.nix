@@ -23,9 +23,9 @@
   };
   polarity = "light";
   wallpaper = wallpapers.roof;
-  cursor = {
-    color = "FF0000"; # cursor
-    text = "D4D4D4"; # normal_bg
+  ghostty = {
+    cursor-color = "FF0000"; # cursor
+    cursor-text = "D4D4D4"; # normal_bg
   };
   nvim = ''
     require("plugins.techbase")

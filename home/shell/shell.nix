@@ -11,11 +11,6 @@
     jq
   ];
 
-  # xdg.configFile."ghostty" = {
-  #   source = ../../dots/ghostty;
-  #   recursive = true;
-  # };
-
   programs.fastfetch = {
     enable = true;
     settings = {

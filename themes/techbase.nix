@@ -22,9 +22,9 @@
   };
   polarity = "dark";
   wallpaper = wallpapers.dome;
-  cursor = {
-    color = "5DCD9A"; # cursor
-    text = "CCD5E5"; # normal_fg
+  ghostty = {
+    cursor-color = "5DCD9A"; # cursor
+    cursor-text = "191D23"; # normal_bg
   };
   nvim = ''
     require("plugins.techbase")

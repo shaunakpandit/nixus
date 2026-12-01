@@ -10,9 +10,10 @@
   };
   # Bright pink; hacker green also contrasts well: color = "00ED8A".
   # https://brand.hackernoon.com/visual-assets/color-palettes
-  cursor = {
-    color = "F274B1";
-    text = "000000";
+  ghostty = {
+    cursor-color = "F274B1";
+    cursor-text = "000000";
+    selection-background = "333333";
   };
   ansi."6" = "base0B";
   nvim = ''require("plugins.blackmetal")'';
