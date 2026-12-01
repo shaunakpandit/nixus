@@ -127,7 +127,7 @@ home/profiles/       base, desktop, work          (home-manager)
 system/ home/        one feature per file; importing it turns it on
 containers/          OCI containers for the servers
 packages/            custom derivations
-dots/                raw config files linked into ~/.config (nvim, tmux, cliamp)
+dots/                raw config files linked into ~/.config (nvim, cliamp)
 themes/              one theme per file: scheme, wallpaper, overrides
 secrets/             sops-encrypted secrets, one file per host
 ```
