@@ -368,6 +368,26 @@
         "type": "github"
       }
     },
+    "mangobar": {
+      "inputs": {
+        "nixpkgs": [
+          "nixpkgs"
+        ]
+      },
+      "locked": {
+        "lastModified": 1796081920,
+        "narHash": "sha256-a/OD8DMZglRWVSWQ6BsSr8eqGbhX1YWCe3PqEcnh+H8=",
+        "owner": "mangowm",
+        "repo": "mangobar",
+        "rev": "84dd02f4f1095e01ae0885032b134a22f66de80f",
+        "type": "github"
+      },
+      "original": {
+        "owner": "mangowm",
+        "repo": "mangobar",
+        "type": "github"
+      }
+    },
     "mangowm": {
       "inputs": {
         "flake-parts": "flake-parts_2",
@@ -663,6 +683,7 @@
         "firefox-addons": "firefox-addons",
         "helium": "helium",
         "home-manager": "home-manager",
+        "mangobar": "mangobar",
         "mangowm": "mangowm",
         "microvm": "microvm",
         "nix-cachyos-kernel": "nix-cachyos-kernel",
