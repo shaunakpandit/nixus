@@ -3,6 +3,8 @@
   var = {
     hostname = "d4080";
     username = "void";
+    theme = "black-metal-immortal";
+    font = "zed-mono";
     idleSleep = "suspend-then-hibernate";
     monitors = {
       DP-4 = {
