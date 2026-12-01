@@ -1,6 +1,7 @@
 {
   config,
   osConfig,
+  lib,
   pkgs,
   inputs,
   ...
@@ -169,9 +170,9 @@ in
       border_px = 2;
       blur = 1;
       blur_layer = 1;
-      # translucent windows flicker on the AW3225QF at 240 Hz (NVIDIA); keep them opaque
-      focused_opacity = 1.0;
-      unfocused_opacity = 1.0;
+      # translucent windows flicker on the AW3225QF at 240 Hz (NVIDIA); keep them opaque (t14 overrides)
+      focused_opacity = lib.mkDefault 1.0;
+      unfocused_opacity = lib.mkDefault 1.0;
       cursor_size = config.stylix.cursor.size;
       cursor_theme = config.stylix.cursor.name;
       border_color = "0x${c.base00}ff";
@@ -219,7 +220,6 @@ in
     };
 
     autostart_sh = ''
-        waybar &
         swaybg \
           -o eDP-1 -i "$HOME/dev/nixus/walls/shiri2.JPG" -m stretch \
           -o DP-4 -i "$HOME/dev/nixus/walls/glass.jpeg" -m fit \

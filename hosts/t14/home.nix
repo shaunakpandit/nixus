@@ -1,3 +1,8 @@
+{ config, lib, ... }:
+let
+  c = config.lib.stylix.colors;
+  barOpacity = 0.93;
+in
 {
   imports = [
     ./variables.nix
@@ -10,6 +15,25 @@
 
   mytools.gowifi.enable = true;
   mytools.gostartools.enable = true;
+
+  # Translucent windows and bar; mango blurs behind both (blur, blur_layer).
+  wayland.windowManager.mango.settings = {
+    focused_opacity = 0.96;
+    unfocused_opacity = 0.93;
+  };
+  # mangobar colors are #RRGGBBAA; appended so it overrides the shared #bar rules.
+  xdg.configFile."mangobar/style.css".text =
+    let
+      alpha = lib.toLower (lib.toHexString (builtins.floor (barOpacity * 255)));
+    in
+    lib.mkAfter ''
+      #bar {
+        background: #${c.base00}${alpha};
+      }
+      #bar.sel {
+        background: #${c.base00}${alpha};
+      }
+    '';
 
   home.stateVersion = "25.11";
 }

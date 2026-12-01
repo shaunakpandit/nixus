@@ -5,10 +5,9 @@
   ...
 }:
 let
-  c = config.lib.stylix.colors;
   signal = 8;
 
-  # Prints the waybar status, or flips between neutral and warm with `toggle`.
+  # Prints the bar status, or flips between neutral and warm with `toggle`.
   nightlight = pkgs.writeShellApplication {
     name = "nightlight";
     runtimeInputs = [
@@ -23,11 +22,11 @@ let
       if [ "''${1:-}" = toggle ]; then
         if [ "$current" -lt 6500 ]; then target=6500; else target=4000; fi
         busctl --user set-property "''${temperature[@]}" q "$target"
-        pkill -RTMIN+${toString signal} waybar || true
+        pkill -RTMIN+${toString signal} mangobar || true
       elif [ "$current" -lt 6500 ]; then
-        echo '{"text": "🌙", "class": "on", "tooltip": "Night mode on"}'
+        echo "🌕"
       else
-        echo '{"text": "🌙", "class": "off", "tooltip": "Night mode off"}'
+        echo "🌞"
       fi
     '';
   };
@@ -49,24 +48,12 @@ in
     Install.WantedBy = [ config.wayland.systemd.target ];
   };
 
-  programs.waybar = {
-    settings.mainBar = {
-      modules-right = [ "custom/nightlight" ];
-      "custom/nightlight" = {
-        exec = lib.getExe nightlight;
-        on-click = "${lib.getExe nightlight} toggle";
-        return-type = "json";
-        interval = "once";
-        inherit signal;
-      };
+  mangobar.settings = {
+    modules-right = [ "custom/nightlight" ];
+    "custom/nightlight" = {
+      exec = lib.getExe nightlight;
+      on-click = "${lib.getExe nightlight} toggle";
+      inherit signal;
     };
-    style = ''
-      #custom-nightlight.on {
-        color: #${c.base0A};
-      }
-      #custom-nightlight.off {
-        opacity: 0.5;
-      }
-    '';
   };
 }

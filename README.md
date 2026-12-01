@@ -141,7 +141,7 @@ A host imports one system profile and one home profile; each profile imports the
 - **system/profiles/server.nix**: base plus fail2ban, tailscale (subnet router), Docker/OCI with weekly image refresh and the NVIDIA container toolkit, terminfo for SSH, compose2nix.
 - **system/profiles/work.nix**: desktop plus Docker, a tailscale client, and Intune.
 - **home/profiles/base.nix**: zsh/shell, tmux, Neovim with LSPs and formatters, dev tools, CLI utilities, `mytools`. Kept portable for future macOS hosts.
-- **home/profiles/desktop.nix**: mango config, Ghostty, LibreWolf, Waybar, Fuzzel, feh, Sioyek, EasyEffects, IPTVnator, idle/suspend, cliamp, newsboat, Claude Code.
+- **home/profiles/desktop.nix**: mango config, Ghostty, LibreWolf, mangobar, Fuzzel, feh, Sioyek, EasyEffects, IPTVnator, idle/suspend, cliamp, newsboat, Claude Code.
 - **home/profiles/work.nix**: desktop plus Discord and `home/work/` (dev tools, Thunderbird, Teams, SharePoint mount, Beekeeper Studio).
 
 ## Optional features
@@ -159,7 +159,7 @@ A host imports one system profile and one home profile; each profile imports the
 | `system/claudebox.nix` | microVMs where Claude runs isolated (internet + home DNS only), one per `claudebox.boxes.<name>`, sharing a CPU/RAM pool and optionally the GPU (virgl); setup steps in the file | thoth |
 | `home/protondrive.nix` | Mounts Proton Drive at `~/ProtonDrive` with rclone (needs sops secrets, below) | t14 |
 | `home/helium.nix`, `home/discord.nix`, `home/games/*` | Helium browser, Discord (Vencord), Prism Launcher, chess-tui | various |
-| `home/nightlight.nix`, `home/idleSuspend.nix`, `home/joystickIdleInhibit.nix` | Waybar night-light toggle, idle suspend (battery-only on laptops), no blanking while a gamepad/HOTAS is in use | various |
+| `home/nightlight.nix`, `home/idleSuspend.nix`, `home/joystickIdleInhibit.nix` | Bar night-light toggle, idle suspend (battery-only on laptops), no blanking while a gamepad/HOTAS is in use | various |
 | `home/tradingview.nix`, `home/vnc.nix`, `home/dunst.nix` | TradingView, VNC client, notifications | t14, t14, t14 + thea |
 
 ### Proton Drive

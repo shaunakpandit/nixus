@@ -12,12 +12,12 @@
       url = "github:mangowm/mango";
       inputs.nixpkgs.follows = "nixpkgs";
     };
-    stylix = {
-      url = "github:nix-community/stylix";
+    mangobar = {
+      url = "github:mangowm/mangobar";
       inputs.nixpkgs.follows = "nixpkgs";
     };
-    waybar-git = {
-      url = "github:Alexays/Waybar?rev=30610d3b68f109e950d924bc7d9c42b8cbbc5df8";
+    stylix = {
+      url = "github:nix-community/stylix";
       inputs.nixpkgs.follows = "nixpkgs";
     };
     firefox-addons = {
