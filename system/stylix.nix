@@ -1,6 +1,6 @@
 # Colors, wallpaper, fonts and cursor. The palette and wallpaper come from a file in themes/,
-# picked per host with `theme = "<file name>";` (default below). A theme file is a function of
-# { wallpapers } (the catalog in themes/wallpapers.nix) returning:
+# picked per host with `var.theme = "<file name>";`, and the font with `var.font` (both in var.nix).
+# A theme file is a function of { wallpapers } (the catalog in themes/wallpapers.nix) returning:
 #   scheme     tinted-theming scheme name (github.com/tinted-theming/schemes), or base00..base0F hex
 #   polarity   "dark" or "light"
 #   wallpaper  wallpapers.<name>, or named roles { main = wallpapers.shiri2; wide = wallpapers.glass; }
@@ -23,11 +23,7 @@
   ...
 }:
 let
-  themeFiles = lib.mapAttrs' (
-    file: _: lib.nameValuePair (lib.removeSuffix ".nix" file) ../themes/${file}
-  ) (builtins.removeAttrs (builtins.readDir ../themes) [ "wallpapers.nix" ]);
-
-  file = import themeFiles.${config.theme} {
+  file = import ../themes/${config.var.theme}.nix {
     wallpapers = import ../themes/wallpapers.nix { inherit (pkgs) fetchurl; };
   };
   theme = {
@@ -40,33 +36,10 @@ let
   // {
     wallpaper = if lib.isDerivation file.wallpaper then { main = file.wallpaper; } else file.wallpaper;
   };
-
-  # deadnix: skip
-  lilex = {
-    package = pkgs.nerd-fonts.lilex;
-    name = "Lilex Nerd Font";
-  };
-  zed = {
-    package = pkgs.nerd-fonts.zed-mono;
-    name = "ZedMono Nerd Font";
-  };
-  # deadnix: skip
-  iosevka = {
-    package = pkgs.nerd-fonts.iosevka;
-    name = "Iosevka Nerd Font";
-  };
-  # deadnix: skip
-  space = {
-    package = pkgs.nerd-fonts.space-mono;
-    name = "SpaceMono Nerd Font";
-  };
 in
 {
-  options.theme = lib.mkOption {
-    type = lib.types.enum (builtins.attrNames themeFiles);
-    default = "black-metal-immortal";
-    description = "A file in themes/, without .nix.";
-  };
+  # claudebox imports this file without a base profile.
+  imports = [ ../var.nix ];
 
   config = {
     lib.theme = theme;
@@ -93,11 +66,9 @@ in
         light = "Papirus-Light";
       };
       fonts = {
-        serif = zed;
-
-        sansSerif = zed;
-
-        monospace = zed;
+        serif = config.var.font;
+        sansSerif = config.var.font;
+        monospace = config.var.font;
 
         emoji = {
           package = pkgs.noto-fonts-color-emoji;
