@@ -1,20 +1,25 @@
 # Mounts Proton Drive at ~/ProtonDrive. Imported by system/protondrive.nix, which declares the secrets.
 # rclone-config rewrites ~/.config/rclone/rclone.conf on every login, wiping hand-made remotes.
-{ config, osConfig, ... }:
+{
+  config,
+  osConfig,
+  lib,
+  pkgs,
+  ...
+}:
 let
   secret = name: osConfig.sops.secrets.${name}.path;
+  obscuredFields = [
+    "password"
+    "otp_secret_key"
+  ];
 in
 {
   programs.rclone = {
     enable = true;
     remotes.protondrive = {
       config.type = "protondrive";
-      secrets = {
-        username = secret "protondrive_username";
-        password = secret "protondrive_password";
-        # rclone generates the 2FA code from this TOTP seed
-        otp_secret_key = secret "protondrive_otp_secret";
-      };
+      secrets.username = secret "protondrive_username";
       mounts."" = {
         enable = true;
         mountPoint = "${config.home.homeDirectory}/ProtonDrive";
@@ -22,4 +27,24 @@ in
       };
     };
   };
+
+  # rclone-config injects `secrets` without --obscure, so rclone guesses whether a password field is
+  # already obscured. A base32 TOTP seed looks obscured, is stored raw, and the mount fails with
+  # "Decoding of secret as base32 failed". Write the password fields here with --obscure instead.
+  systemd.user.services.rclone-config.Service.ExecStartPost =
+    pkgs.writeShellScript "protondrive-obscured-secrets" ''
+      ${lib.getExe config.programs.rclone.package} config update protondrive config_refresh_token=false \
+        password="$(cat ${secret "protondrive_password"})" \
+        otp_secret_key="$(cat ${secret "protondrive_otp_secret"})" \
+        --obscure --non-interactive
+    '';
+
+  assertions = [
+    {
+      assertion =
+        lib.intersectLists obscuredFields (lib.attrNames config.programs.rclone.remotes.protondrive.secrets)
+        == [ ];
+      message = "home/protondrive.nix: set password and otp_secret_key in the --obscure ExecStartPost, not programs.rclone secrets, which stores a base32 OTP seed unobscured and breaks the mount.";
+    }
+  ];
 }
