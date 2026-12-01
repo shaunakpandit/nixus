@@ -4,8 +4,7 @@
   ...
 }:
 let
-  # Map ANSI cyan to the active Stylix base0B color.
-  cyan = config.lib.stylix.colors.withHashtag.base0B;
+  inherit (config.lib) theme;
 in
 {
   programs.ghostty = {
@@ -25,20 +24,13 @@ in
       window-padding-color = "extend";
       # window-step-resize = true;
 
-      # ANSI normal cyan and bright cyan.
-      palette = lib.mkForce [
-        # THEME_UPDATE
-        # cyan override only needed for blackmetal immortal update
-        "6=${cyan}"
-        # "14=${cyan}"
-      ];
-      # hacker https://brand.hackernoon.com/visual-assets/color-palettes
-      # green:
-      # cursor-color = lib.mkForce "#00ED8A";
-      # cursor-text = lib.mkForce "#000000";
-      # pink:
-      cursor-color = lib.mkForce "#F274B1";
-      cursor-text = lib.mkForce "#000000";
+      palette = lib.mapAttrsToList (
+        index: slot: "${index}=${config.lib.stylix.colors.withHashtag.${slot}}"
+      ) theme.ansi;
+    }
+    // lib.optionalAttrs (theme.cursor != null) {
+      cursor-color = "#${theme.cursor.color}";
+      cursor-text = "#${theme.cursor.text}";
     };
   };
 

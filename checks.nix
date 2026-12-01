@@ -166,4 +166,27 @@ in
     in
     assert lib.assertMsg (failures == [ ]) "ports.nix publishedPort: ${builtins.toJSON failures}";
     pkgs.emptyFile;
+
+  # Hosts evaluate only the theme they select, so render every theme on t14. Interpolating every
+  # catalog wallpaper fetches it, which catches a wrong hash before a theme uses it.
+  themes =
+    let
+      render =
+        file:
+        let
+          home =
+            (hosts.t14.extendModules {
+              modules = [ { theme = lib.removeSuffix ".nix" file; } ];
+            }).config.home-manager.users.void;
+        in
+        "${file} ${toString (builtins.attrValues home.lib.theme.wallpaper)} ${builtins.toJSON home.programs.ghostty.themes.stylix} ${builtins.toJSON home.programs.ghostty.settings} ${
+          home.xdg.configFile."nvim/lua/theme.lua".text
+        }";
+    in
+    pkgs.writeText "themes" (
+      lib.concatMapStringsSep "\n" render (
+        builtins.attrNames (builtins.removeAttrs (builtins.readDir (src + "/themes")) [ "wallpapers.nix" ])
+      )
+      + toString (builtins.attrValues (import ./themes/wallpapers.nix { inherit (pkgs) fetchurl; }))
+    );
 }

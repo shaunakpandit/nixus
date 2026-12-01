@@ -1,4 +1,4 @@
-{ pkgs, ... }:
+{ config, pkgs, ... }:
 {
   xdg.configFile."nvim" = {
     source = builtins.filterSource (
@@ -6,6 +6,8 @@
     ) ../../dots/nvim;
     recursive = true;
   };
+  # Required by lua/plugins/init.lua.
+  xdg.configFile."nvim/lua/theme.lua".text = config.lib.theme.nvim;
 
   xdg.desktopEntries.nvim = {
     name = "Neovim";
