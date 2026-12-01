@@ -199,9 +199,6 @@ show(
     negate("D4D4D4", swap(PROTON_ACCENTS)),
     extra={"cursor": negate_color(PROTON_BRAND, "D4D4D4"), "selection": negate_color("333333", "D4D4D4")},
 )
-for name, brand in [("darkmetal-hacker", "009473"), ("darkmetal-race", "D40000")]:
-    show(
-        name,
-        swap(recolor(brand)),
-        extra={"cursor": brand},
-    )
+show("darkmetal-race", swap(recolor("D40000")), extra={"cursor": "D40000"})
+# Emerald's brighter shades, with the deeper Whole Foods green for strings, the highlight and cursor.
+show("darkmetal-hacker", swap({**recolor("009473"), "string": "00674B"}), extra={"cursor": "00674B"})
