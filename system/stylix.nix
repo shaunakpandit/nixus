@@ -2,7 +2,7 @@
 # picked per host with `var.theme = "<file name>";`, and the font with `var.font` (both in var.nix).
 # A theme file is a function of { wallpapers } (the catalog in themes/wallpapers.nix) returning:
 #   scheme     tinted-theming scheme name (github.com/tinted-theming/schemes), or base00..base0F hex
-#   polarity   "dark" or "light"; also picks Claude Code's light or dark theme
+#   polarity   "dark" or "light"; also picks Claude Code's light or dark ANSI theme
 #   wallpaper  wallpapers.<name>, or named roles { main = wallpapers.shiri2; wide = wallpapers.glass; }
 #              that hosts assign to outputs with var.monitors
 #              (stylix and unassigned outputs use main)

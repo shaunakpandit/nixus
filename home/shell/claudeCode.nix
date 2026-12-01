@@ -4,8 +4,42 @@
   pkgs,
   ...
 }:
+let
+  inherit (config.lib.stylix) colors;
+  # The theme's own green and red: black-metal themes keep them in the Neovim plugin's diagnostics,
+  # since their base0B and base08 (ANSI green and red) are other accents.
+  themeColors = config.lib.theme.nvim.options.colors or { };
+  added = lib.removePrefix "#" (themeColors.diag_green or colors.base0B);
+  removed = lib.removePrefix "#" (themeColors.diag_red or colors.base08);
+  # `amount` of `hex` over the background, as Claude Code's rgb().
+  tint =
+    amount: hex:
+    let
+      channel = source: offset: lib.fromHexString (builtins.substring offset 2 source);
+      blend =
+        offset:
+        toString (
+          builtins.floor (channel colors.base00 offset * (1 - amount) + channel hex offset * amount + 0.5)
+        );
+    in
+    "rgb(${blend 0},${blend 2},${blend 4})";
+in
 {
   imports = [ ./claudeCodeBase.nix ];
+
+  # ANSI mode takes the terminal's (stylix's) colors; diffs get the theme's green and red instead.
+  home.file.".claude/themes/stylix.json".text = builtins.toJSON {
+    name = "Stylix";
+    base = "${config.lib.theme.polarity}-ansi";
+    overrides = {
+      diffAdded = tint 0.3 added;
+      diffRemoved = tint 0.3 removed;
+      diffAddedDimmed = tint 0.15 added;
+      diffRemovedDimmed = tint 0.15 removed;
+      diffAddedWord = tint 0.6 added;
+      diffRemovedWord = tint 0.6 removed;
+    };
+  };
 
   programs.claude-code = {
     enable = true;
@@ -282,7 +316,7 @@
       };
 
       enableAllProjectMcpServers = false;
-      theme = config.lib.theme.polarity;
+      theme = "custom:stylix";
     };
   };
 }
