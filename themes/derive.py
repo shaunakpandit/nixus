@@ -163,7 +163,7 @@ assert slim(
 assert negate_color("000000", "D4D4D4") == "D4D4D4"
 assert all(
     recolor(brand)["string"] == brand and oklch(recolor(brand)["type"])[0] > oklch(brand)[0]
-    for brand in ("00674B", "D40000", PROTON_BRAND)
+    for brand in ("009473", "D40000", PROTON_BRAND)
 )
 
 show(
@@ -199,7 +199,7 @@ show(
     negate("D4D4D4", swap(PROTON_ACCENTS)),
     extra={"cursor": negate_color(PROTON_BRAND, "D4D4D4"), "selection": negate_color("333333", "D4D4D4")},
 )
-for name, brand in [("darkmetal-hacker", "00674B"), ("darkmetal-race", "D40000")]:
+for name, brand in [("darkmetal-hacker", "009473"), ("darkmetal-race", "D40000")]:
     show(
         name,
         swap(recolor(brand)),

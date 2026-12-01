@@ -1,14 +1,14 @@
-# darkmetal-proton's accents rebuilt on Whole Foods green 00674B
-# (https://brandpalettes.com/whole-foods-color-codes/ and others; no official source): the green
-# itself is the highlight, strings and cursor (`recolor` in themes/derive.py).
+# darkmetal-proton's accents rebuilt on Pantone Emerald 17-5641, 009473
+# (https://www.pantone.com/articles/color-of-the-year/color-of-the-year-2013): the emerald itself
+# is the highlight, strings and cursor (`recolor` in themes/derive.py).
 # base0B is the highlight (mango's focus border).
 { wallpapers }:
 {
   scheme = "black-metal-immortal";
   colors = {
-    base08 = "079AA7";
-    base0A = "048F69";
-    base0B = "00674B";
+    base08 = "46C5D8";
+    base0A = "0BBE95";
+    base0B = "009473";
   };
   polarity = "dark";
   wallpaper = {
@@ -16,7 +16,7 @@
     wide = wallpapers.glass;
   };
   ghostty = {
-    cursor-color = "00674B";
+    cursor-color = "009473";
     cursor-text = "000000";
     selection-background = "333333";
   };
@@ -29,9 +29,9 @@
     options = {
       theme = "immortal";
       colors = {
-        alt = "#079aa7";
-        string = "#00674b";
-        type = "#048f69";
+        alt = "#46c5d8";
+        string = "#009473";
+        type = "#0bbe95";
         alt_bg = "#1b161f";
         diag_red = "#c48282";
         diag_yellow = "#e8b589";
