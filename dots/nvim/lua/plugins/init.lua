@@ -21,11 +21,8 @@ require("gitsigns").setup({ signcolumn = true })
 require("nvim-autopairs").setup()
 require("render-markdown").setup({ heading = { backgrounds = {} } })
 
--- THEMES
--- THEME_UPDATE
--- require("plugins.techbase")
-require("plugins.blackmetal")
--- require("plugins.vague")
+-- Generated from the theme file in themes/ (home/shell/nvim.nix).
+require("theme")
 
 -- MANAGED PLUGINS
 -- require("plugins.mason")

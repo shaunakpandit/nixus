@@ -220,10 +220,7 @@ in
     };
 
     autostart_sh = ''
-        swaybg \
-          -o eDP-1 -i "$HOME/dev/nixus/walls/shiri2.JPG" -m stretch \
-          -o DP-4 -i "$HOME/dev/nixus/walls/glass.jpeg" -m fit \
-          -o DP-6 -i "$HOME/dev/nixus/walls/glass.jpeg" -m fill &
+        swaybg -i ${config.stylix.image} -m fill &
         wl-paste --type text --watch cliphist store & 
       ghostty --title=cava-2 -e cava &
       ghostty --title=btop-2 -e btop &

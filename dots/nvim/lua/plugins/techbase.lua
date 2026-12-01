@@ -8,8 +8,3 @@ require("techbase").setup({
 	transparent = false,
 	hl_overrides = {},
 })
-
--- THEME_UPDATE
--- "sw1comm"
--- "techbase"
-vim.cmd.colorscheme("sw1comm")

@@ -166,4 +166,29 @@ in
     in
     assert lib.assertMsg (failures == [ ]) "ports.nix publishedPort: ${builtins.toJSON failures}";
     pkgs.emptyFile;
+
+  # Hosts evaluate only the theme they select, so render every file in themes/ on t14. Interpolating
+  # the wallpaper fetches it, which catches a wrong hash.
+  themes =
+    let
+      render =
+        file:
+        let
+          inherit
+            ((hosts.t14.extendModules {
+              modules = [ { theme = lib.removeSuffix ".nix" file; } ];
+            }).config.home-manager.users.void
+            )
+            programs
+            xdg
+            stylix
+            ;
+        in
+        "${file} ${stylix.image} ${builtins.toJSON programs.ghostty.themes.stylix} ${builtins.toJSON programs.ghostty.settings} ${
+          xdg.configFile."nvim/lua/theme.lua".text
+        }";
+    in
+    pkgs.writeText "themes" (
+      lib.concatMapStringsSep "\n" render (builtins.attrNames (builtins.readDir (src + "/themes")))
+    );
 }
