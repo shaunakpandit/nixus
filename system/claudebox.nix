@@ -286,6 +286,8 @@ let
       };
     # Use nixpkgs' chromium instead of agent-browser downloading its own.
     environment.variables.AGENT_BROWSER_EXECUTABLE_PATH = lib.getExe pkgs.chromium;
+    # The flake source this VM was built from, referenced by the CLAUDE.md below.
+    environment.etc.nixus.source = inputs.self;
     environment.etc."claude-code/CLAUDE.md".text = ''
       # claudebox
 
@@ -297,6 +299,14 @@ let
       `~/shared` (`/home/claude/shared`) is shared live with the owner's host machine. Use it to hand over
       notes, reports and other markdown, and to read files the owner drops in for you. The owner reads everything
       written here, so never put secrets or tokens in it. Keep repos and build output out of it, in `~` instead.
+
+      ## Owner's NixOS config
+
+      `/etc/nixus` is a read-only snapshot of github.com/shaunakpandit/nixus, the flake that builds the owner's
+      machines (t14, d4080, thea, thoth, rama) and this VM. It's as of thoth's last rebuild and may trail GitHub.
+      Look there only when a task concerns the owner's machines, tools or setup: read its CLAUDE.md first, then just the files you need.
+      To change it: `gh repo clone shaunakpandit/nixus ~/nixus` (or `git pull` an existing clone), branch, and open a PR
+      following that CLAUDE.md. You can't rebuild or activate the owner's hosts from here.
 
       ## Browser
 
