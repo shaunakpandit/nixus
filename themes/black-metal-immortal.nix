@@ -8,8 +8,7 @@
     main = wallpapers.shiri2;
     wide = wallpapers.glass;
   };
-  # Bright pink; hacker green also contrasts well: color = "00ED8A".
-  # https://brand.hackernoon.com/visual-assets/color-palettes
+  # Cursor: pink from https://brand.hackernoon.com/visual-assets/color-palettes
   ghostty = {
     cursor-color = "F274B1";
     cursor-text = "000000";
