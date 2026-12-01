@@ -3,7 +3,7 @@
   var = {
     hostname = "t14";
     username = "void";
-    theme = "darkmetal-race";
+    theme = "darkmetal-hacker";
     font = "lilex";
     remap = "caps:ctrl_modifier,altwin:swap_lalt_lwin";
     suspendOnBatteryOnly = true;
