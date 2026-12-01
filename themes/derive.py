@@ -7,10 +7,11 @@ Rerunning reproduces the colors of every theme listed at the bottom.
   negate  immortal's (or a derived theme's) lightness negative on a light background (lightmetal-*)
   slim    immortal's grays moved onto another theme's neutrals, plus its accents (*-slim)
   swap    immortal with only its accents replaced (darkmetal-*)
-  turn    proton's accents with their hue turned onto another brand color (darkmetal-*)
+  recolor proton-style accents built on another brand color, in perceptual (OKLCH) terms (darkmetal-*)
 """
 
 import colorsys
+import math
 
 # black-metal-immortal: its base16 scheme, and the nvim plugin palette with themes/black-metal-immortal.nix's overrides.
 IMMORTAL_BASE16 = dict(
@@ -87,15 +88,61 @@ PROTON_BRAND = "6D4AFF"
 PROTON_ACCENTS = dict(alt="C486CB", string="B39FFB", type="8B57F2")
 
 
-def hls(hex_color):
-    return colorsys.rgb_to_hls(*[channel / 255 for channel in rgb(hex_color)])
+def linear(channel):
+    channel /= 255
+    return channel / 12.92 if channel <= 0.04045 else ((channel + 0.055) / 1.055) ** 2.4
 
 
-def turn(hex_color, brand):
-    """Turn a proton color's hue by as much as `brand` sits from Proton's purple; keep lightness and saturation."""
-    hue, own_lightness, saturation = hls(hex_color)
-    turned_hue = (hue + hls(brand)[0] - hls(PROTON_BRAND)[0]) % 1
-    return hex_of(channel * 255 for channel in colorsys.hls_to_rgb(turned_hue, own_lightness, saturation))
+def oklch(hex_color):
+    """OKLCH (perceptual lightness, chroma, hue in degrees); HSL lightness isn't perceptual across hues."""
+    red, green, blue = map(linear, rgb(hex_color))
+    long, medium, short = (
+        (0.4122214708 * red + 0.5363325363 * green + 0.0514459929 * blue) ** (1 / 3),
+        (0.2119034982 * red + 0.6806995451 * green + 0.1073969566 * blue) ** (1 / 3),
+        (0.0883024619 * red + 0.2817188376 * green + 0.6299787005 * blue) ** (1 / 3),
+    )
+    a = 1.9779984951 * long - 2.4285922050 * medium + 0.4505937099 * short
+    b = 0.0259040371 * long + 0.7827717662 * medium - 0.8086757660 * short
+    return (
+        0.2104542553 * long + 0.7936177850 * medium - 0.0040720468 * short,
+        math.hypot(a, b),
+        math.degrees(math.atan2(b, a)) % 360,
+    )
+
+
+def linear_rgb_of(perceptual_lightness, chroma, hue):
+    a, b = chroma * math.cos(math.radians(hue)), chroma * math.sin(math.radians(hue))
+    long = (perceptual_lightness + 0.3963377774 * a + 0.2158037573 * b) ** 3
+    medium = (perceptual_lightness - 0.1055613458 * a - 0.0638541728 * b) ** 3
+    short = (perceptual_lightness - 0.0894841775 * a - 1.2914855480 * b) ** 3
+    return [
+        4.0767416621 * long - 3.3077115913 * medium + 0.2309699292 * short,
+        -1.2684380046 * long + 2.6097574011 * medium - 0.3413193965 * short,
+        -0.0041960863 * long - 0.7034186147 * medium + 1.7076949108 * short,
+    ]
+
+
+def hex_of_oklch(perceptual_lightness, chroma, hue):
+    """Lower chroma until the color fits sRGB, keeping lightness and hue."""
+    while chroma > 0 and any(not 0 <= channel <= 1 for channel in linear_rgb_of(perceptual_lightness, chroma, hue)):
+        chroma -= 0.002
+    return hex_of(
+        255 * (12.92 * channel if channel <= 0.0031308 else 1.055 * channel ** (1 / 2.4) - 0.055)
+        for channel in (max(0, min(1, value)) for value in linear_rgb_of(perceptual_lightness, chroma, hue))
+    )
+
+
+def recolor(brand):
+    """Proton-style accents built on `brand`: strings and the highlight are the brand itself, types a
+    brighter shade of it, and alt sits as far round the hue circle as Proton's magenta sits from its purple."""
+    perceptual_lightness, chroma, hue = oklch(brand)
+    chroma = max(chroma, 0.14)
+    alt_turn = oklch(PROTON_ACCENTS["alt"])[2] - oklch(PROTON_BRAND)[2]
+    return dict(
+        string=brand,
+        type=hex_of_oklch(perceptual_lightness + 0.12, chroma, hue),
+        alt=hex_of_oklch(perceptual_lightness + 0.17, chroma * 0.8, hue + alt_turn),
+    )
 
 
 def show(name, colors, nvim_overrides={}, extra={}):
@@ -114,7 +161,10 @@ assert slim(
     {key: IMMORTAL_BASE16[slot] for slot, key in ACCENT_BASE16.items()},
 )[0] == IMMORTAL_BASE16
 assert negate_color("000000", "D4D4D4") == "D4D4D4"
-assert {key: turn(color, PROTON_BRAND) for key, color in PROTON_ACCENTS.items()} == PROTON_ACCENTS
+assert all(
+    recolor(brand)["string"] == brand and oklch(recolor(brand)["type"])[0] > oklch(brand)[0]
+    for brand in ("00674B", "D40000", PROTON_BRAND)
+)
 
 show(
     "lightmetal-immortal",
@@ -152,6 +202,6 @@ show(
 for name, brand in [("darkmetal-hacker", "00674B"), ("darkmetal-race", "D40000")]:
     show(
         name,
-        swap({key: turn(color, brand) for key, color in PROTON_ACCENTS.items()}),
-        extra={"cursor": turn(PROTON_BRAND, brand)},
+        swap(recolor(brand)),
+        extra={"cursor": brand},
     )

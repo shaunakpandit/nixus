@@ -1,14 +1,14 @@
-# darkmetal-proton with its accents and cursor turned from Proton's purple to Ferrari's rosso corsa
-# D40000 (https://en.wikipedia.org/wiki/Rosso_corsa): each keeps its lightness and saturation
-# (`turn` in themes/derive.py).
+# darkmetal-proton's accents rebuilt on Ferrari's rosso corsa D40000
+# (https://en.wikipedia.org/wiki/Rosso_corsa): the red itself is the highlight, strings and cursor
+# (`recolor` in themes/derive.py).
 # base0B is the highlight (mango's focus border).
 { wallpapers }:
 {
   scheme = "black-metal-immortal";
   colors = {
-    base08 = "CBB786";
-    base0A = "F26D57";
-    base0B = "FBA19F";
+    base08 = "E18E06";
+    base0A = "FF4939";
+    base0B = "D40000";
   };
   polarity = "dark";
   wallpaper = {
@@ -16,7 +16,7 @@
     wide = wallpapers.glass;
   };
   ghostty = {
-    cursor-color = "FF4A4A";
+    cursor-color = "D40000";
     cursor-text = "000000";
     selection-background = "333333";
   };
@@ -29,9 +29,9 @@
     options = {
       theme = "immortal";
       colors = {
-        alt = "#cbb786";
-        string = "#fba19f";
-        type = "#f26d57";
+        alt = "#e18e06";
+        string = "#d40000";
+        type = "#ff4939";
         alt_bg = "#1b161f";
         diag_red = "#c48282";
         diag_yellow = "#e8b589";
