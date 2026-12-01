@@ -3,8 +3,16 @@ keys:
   # void's admin key (~/.config/sops/age/keys.txt), also t14's decryption key.
   # Replace with the output of `age-keygen -y ~/.config/sops/age/keys.txt`.
   - &void age1tffmq7e9ksp2vellqj8mmqyqmtv3ha5ghtr23n29ceymqqrea4hsgqsa0f
+  # d4080's own key (~/.config/sops/age/keys.txt on d4080).
+  - &d4080 age1yuyh8269nurw8jasvr2uc7d8636wtps5cwgkjc0vhpjthlvtjyzsh703m8
 creation_rules:
   - path_regex: secrets/t14\.yaml$
     key_groups:
       - age:
+          - *void
+  # void too, so t14 can edit it.
+  - path_regex: secrets/d4080\.yaml$
+    key_groups:
+      - age:
+          - *d4080
           - *void
