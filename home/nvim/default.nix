@@ -13,6 +13,7 @@
     ./keymaps.nix
     ./autocmds.nix
     ./statusline.nix
+    ./theme.nix
   ];
 
   programs.nvf = {
