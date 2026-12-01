@@ -4,9 +4,10 @@ To add a theme: add a `show(...)` call at the bottom, run `python3 themes/derive
 blocks into themes/<name>.nix (`scheme`, and the black-metal plugin's `nvim.options.colors`).
 Rerunning reproduces the colors of every theme listed at the bottom.
 
-  negate  immortal's lightness negative on a light background (lightmetal-*)
+  negate  immortal's (or a derived theme's) lightness negative on a light background (lightmetal-*)
   slim    immortal's grays moved onto another theme's neutrals, plus its accents (*-slim)
   swap    immortal with only its accents replaced (darkmetal-*)
+  turn    proton's accents with their hue turned onto another brand color (darkmetal-*)
 """
 
 import colorsys
@@ -74,11 +75,27 @@ def slim(neutrals, accents):
     )
 
 
-def negate(background):
+def negate(background, colors=(IMMORTAL_BASE16, IMMORTAL_NVIM)):
+    base16, nvim = colors
     return (
-        {slot: negate_color(color, background) for slot, color in IMMORTAL_BASE16.items()},
-        {key: negate_color(color, background) for key, color in IMMORTAL_NVIM.items()},
+        {slot: negate_color(color, background) for slot, color in base16.items()},
+        {key: negate_color(color, background) for key, color in nvim.items()},
     )
+
+
+PROTON_BRAND = "6D4AFF"
+PROTON_ACCENTS = dict(alt="C486CB", string="B39FFB", type="8B57F2")
+
+
+def hls(hex_color):
+    return colorsys.rgb_to_hls(*[channel / 255 for channel in rgb(hex_color)])
+
+
+def turn(hex_color, brand):
+    """Turn a proton color's hue by as much as `brand` sits from Proton's purple; keep lightness and saturation."""
+    hue, own_lightness, saturation = hls(hex_color)
+    turned_hue = (hue + hls(brand)[0] - hls(PROTON_BRAND)[0]) % 1
+    return hex_of(channel * 255 for channel in colorsys.hls_to_rgb(turned_hue, own_lightness, saturation))
 
 
 def show(name, colors, nvim_overrides={}, extra={}):
@@ -97,6 +114,7 @@ assert slim(
     {key: IMMORTAL_BASE16[slot] for slot, key in ACCENT_BASE16.items()},
 )[0] == IMMORTAL_BASE16
 assert negate_color("000000", "D4D4D4") == "D4D4D4"
+assert {key: turn(color, PROTON_BRAND) for key, color in PROTON_ACCENTS.items()} == PROTON_ACCENTS
 
 show(
     "lightmetal-immortal",
@@ -125,4 +143,15 @@ show(
     # Immortal's selection maps onto the dark comment color here; techbase-lite's v_select instead.
     nvim_overrides={"visual": "A5C6F2"},
 )
-show("darkmetal-proton", swap(dict(alt="C486CB", string="B39FFB", type="8B57F2")))
+show("darkmetal-proton", swap(PROTON_ACCENTS))
+show(
+    "lightmetal-proton",
+    negate("D4D4D4", swap(PROTON_ACCENTS)),
+    extra={"cursor": negate_color(PROTON_BRAND, "D4D4D4"), "selection": negate_color("333333", "D4D4D4")},
+)
+for name, brand in [("darkmetal-hacker", "00674B"), ("darkmetal-race", "D40000")]:
+    show(
+        name,
+        swap({key: turn(color, brand) for key, color in PROTON_ACCENTS.items()}),
+        extra={"cursor": turn(PROTON_BRAND, brand)},
+    )
