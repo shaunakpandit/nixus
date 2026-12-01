@@ -81,7 +81,7 @@ in
       modules-center = [
         "clock"
         "cpu"
-        "memory"
+        "custom/memory"
       ];
 
       # Split so modules from other files (e.g. nightlight.nix) land after backlight.
@@ -112,18 +112,13 @@ in
 
       cpu = {
         interval = 1;
-        format = "{usage}% ";
-      };
-
-      memory = {
-        interval = 1;
-        format = "{percent}% ";
+        format = "{usage}% ";
       };
 
       network = {
         interval = 1;
-        format = "{essid}  {ipaddr}";
-        format-alt = "{essid}  {down} {up}";
+        format = "{essid}   {ipaddr}";
+        format-alt = "{essid}   {down} {up}";
       };
 
       pulseaudio.format = "{volume}% {icon}";
@@ -135,8 +130,16 @@ in
         inherit signal;
       };
 
+      # The built-in memory module only has a percentage; this matches waybar's used GiB.
+      "custom/memory" = {
+        exec = "${pkgs.writeShellScript "bar-memory" ''
+          ${lib.getExe pkgs.gawk} '/^MemTotal/ { t = $2 } /^MemAvailable/ { a = $2 } END { printf "%.2fGB \n", (t - a) / 1048576 }' /proc/meminfo
+        ''}";
+        interval = 1;
+      };
+
       "custom/disk" = {
-        exec = "${pkgs.writeShellScript "bar-disk" "${pkgs.coreutils}/bin/df -h --output=used / | ${pkgs.coreutils}/bin/tail -1"}";
+        exec = "${pkgs.writeShellScript "bar-disk" "${pkgs.coreutils}/bin/df -h --output=used / | ${lib.getExe pkgs.gawk} 'NR == 2 { print $1 }'"}";
         interval = 60;
       };
 
