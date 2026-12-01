@@ -15,7 +15,8 @@
 #              { plugin = "black-metal-theme-neovim"; module = "black-metal"; options = { theme = "immortal"; }; }
 #              plugin is a pkgs.vimPlugins name; require(module).setup(options) runs, then
 #              require(module).load(), or :colorscheme <colorscheme> when that is set
-# Modules read the selected theme as config.lib.theme, next to config.lib.stylix.colors.
+# Modules read the selected theme as config.lib.theme, next to config.lib.stylix.colors, and
+# every theme, with its base16 colors as `palette`, as config.lib.themes.<name> (NixOS only).
 {
   config,
   lib,
@@ -23,19 +24,28 @@
   ...
 }:
 let
-  file = import ../themes/${config.var.theme}.nix {
-    wallpapers = import ../themes/wallpapers.nix { inherit (pkgs) fetchurl; };
-  };
-  theme = {
-    colors = { };
-    ghostty = { };
-    ansi = { };
-    nvim = { };
-  }
-  // file
-  // {
-    wallpaper = if lib.isDerivation file.wallpaper then { main = file.wallpaper; } else file.wallpaper;
-  };
+  wallpapers = import ../themes/wallpapers.nix { inherit (pkgs) fetchurl; };
+  load =
+    name:
+    let
+      file = import ../themes/${name}.nix { inherit wallpapers; };
+    in
+    {
+      colors = { };
+      ghostty = { };
+      ansi = { };
+      nvim = { };
+    }
+    // file
+    // {
+      scheme =
+        if builtins.isString file.scheme then
+          "${pkgs.base16-schemes}/share/themes/${file.scheme}.yaml"
+        else
+          file.scheme;
+      wallpaper = if lib.isDerivation file.wallpaper then { main = file.wallpaper; } else file.wallpaper;
+    };
+  theme = load config.var.theme;
 in
 {
   # claudebox imports this file without a base profile.
@@ -43,17 +53,20 @@ in
 
   config = {
     lib.theme = theme;
+    lib.themes = lib.genAttrs config.var.themes (
+      name:
+      let
+        other = load name;
+      in
+      other // { palette = (config.stylix.base16.mkSchemeAttrs other.scheme).override other.colors; }
+    );
 
     # docs: https://nix-community.github.io/stylix/
     stylix = {
       enable = true;
       # Stylix master lags nixos-unstable's release number after each branch-off; home-manager inherits this.
       enableReleaseChecks = false;
-      base16Scheme =
-        if builtins.isString theme.scheme then
-          "${pkgs.base16-schemes}/share/themes/${theme.scheme}.yaml"
-        else
-          theme.scheme;
+      base16Scheme = theme.scheme;
       override = theme.colors;
       # Qt picks icons.dark only when this is "dark".
       inherit (theme) polarity;

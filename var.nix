@@ -34,12 +34,16 @@ in
     username = mkOption { type = types.str; };
     # A file in themes/, without .nix; system/stylix.nix documents the format.
     theme = mkOption {
-      type = types.enum (
-        map (lib.removeSuffix ".nix") (
-          builtins.attrNames (builtins.removeAttrs (builtins.readDir ./themes) [ "wallpapers.nix" ])
-        )
-      );
+      type = types.enum config.var.themes;
       default = "black-metal-immortal";
+    };
+    themes = mkOption {
+      type = types.listOf types.str;
+      readOnly = true;
+      default = map (lib.removeSuffix ".nix") (
+        builtins.attrNames (builtins.removeAttrs (builtins.readDir ./themes) [ "wallpapers.nix" ])
+      );
+      description = "Every theme file's name; read, don't set.";
     };
     # A name from the fonts list above; reads back as the stylix font { package, name }.
     font = mkOption {
