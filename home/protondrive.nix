@@ -1,4 +1,4 @@
-# Mounts Proton Drive at ~/ProtonDrive. Needs the protondrive_* sops secrets from the host.
+# Mounts Proton Drive at ~/ProtonDrive. Imported by system/protondrive.nix, which declares the secrets.
 # rclone-config rewrites ~/.config/rclone/rclone.conf on every login, wiping hand-made remotes.
 { config, osConfig, ... }:
 let

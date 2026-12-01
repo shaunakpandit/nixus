@@ -14,14 +14,13 @@
     ../../system/cachyos.nix
     ../../system/gaming
     ../../system/sops.nix
+    ../../system/protondrive.nix
   ];
 
   # TODO: set as 'pkgs.linuxPackages_latest;' on first build
   boot.kernelPackages = pkgs.cachyosKernels.linuxPackages-cachyos-latest;
 
   sops = {
-    # No openssh host key on t14, so the admin key decrypts too. /home is on the root fs, so it's readable at boot.
-    age.keyFile = "/home/void/.config/sops/age/keys.txt";
     # root's key for the thoth remote builder; its public half is in hosts/thoth/configuration.nix
     secrets.nixbuild_ssh_key = { };
     # OpenRouter API key, decrypted to ~/.config/openrouter/api_key
@@ -29,10 +28,6 @@
       owner = config.var.username;
       path = "/home/void/.config/openrouter/api_key";
     };
-    # Read by home/protondrive.nix
-    secrets.protondrive_username.owner = config.var.username;
-    secrets.protondrive_password.owner = config.var.username;
-    secrets.protondrive_otp_secret.owner = config.var.username;
   };
 
   # Offload builds to thoth; falls back to building locally when thoth is unreachable.

@@ -10,6 +10,7 @@
     ../../system/gaming
     ../../system/gaming/performance.nix
     ../../system/gaming/starcitizen.nix
+    ../../system/sops.nix
   ];
 
   # what CachyOS installs on Zen 4: ThinLTO and -march=znver4.
