@@ -282,7 +282,7 @@
       };
 
       enableAllProjectMcpServers = false;
-      theme = "dark";
+      theme = config.lib.theme.polarity;
     };
   };
 }

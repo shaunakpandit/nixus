@@ -176,7 +176,7 @@ in
         let
           home =
             (hosts.t14.extendModules {
-              modules = [ { var.theme = lib.removeSuffix ".nix" file; } ];
+              modules = [ { var.theme = lib.mkForce (lib.removeSuffix ".nix" file); } ];
             }).config.home-manager.users.void;
         in
         "${file} ${toString (builtins.attrValues home.lib.theme.wallpaper)} ${builtins.toJSON home.programs.ghostty.themes.stylix} ${builtins.toJSON home.programs.ghostty.settings} ${home.programs.nvf.settings.vim.builtLuaConfigRC}";
