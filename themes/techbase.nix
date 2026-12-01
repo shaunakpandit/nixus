@@ -24,7 +24,7 @@
   wallpaper = wallpapers.dome;
   ghostty = {
     cursor-color = "5DCD9A"; # cursor
-    cursor-text = "CCD5E5"; # normal_fg
+    cursor-text = "191D23"; # normal_bg
   };
   nvim = ''
     require("plugins.techbase")
