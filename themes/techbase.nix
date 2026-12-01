@@ -1,6 +1,6 @@
 # Ported from https://github.com/mcauley-penney/techbase.nvim/blob/d5a512548fe37d3c7624ab1d5f7df7326ff6965b/lua/techbase/palettes/techbase.lua
 # Comments name the upstream palette field; the slots follow upstream's own extra/ghostty/techbase.
-{ fetchWallpaper }:
+{ wallpapers }:
 {
   scheme = {
     base00 = "191D23"; # normal_bg
@@ -21,7 +21,7 @@
     base0F = "B09884"; # operator
   };
   polarity = "dark";
-  wallpaper = fetchWallpaper "Desktop/dome.jpeg" "sha256-oadvg41KUm3QHDHwYdiB7tcqLmDpNoBejuEhEd2qc0g=";
+  wallpaper = wallpapers.dome;
   cursor = {
     color = "5DCD9A"; # cursor
     text = "CCD5E5"; # normal_fg

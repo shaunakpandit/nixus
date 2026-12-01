@@ -220,7 +220,16 @@ in
     };
 
     autostart_sh = ''
-        swaybg -i ${config.stylix.image} -m fill &
+        swaybg -i ${config.stylix.image} -m fill ${
+          lib.concatStrings (
+            lib.mapAttrsToList (
+              output: monitor:
+              "-o ${output} -i ${
+                config.lib.theme.wallpaper.${monitor.wallpaper} or config.lib.theme.wallpaper.main
+              } -m ${monitor.mode} "
+            ) config.var.monitors
+          )
+        }&
         wl-paste --type text --watch cliphist store & 
       ghostty --title=cava-2 -e cava &
       ghostty --title=btop-2 -e btop &

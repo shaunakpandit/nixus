@@ -5,5 +5,6 @@
     username = "void";
     remap = "caps:ctrl_modifier,altwin:swap_lalt_lwin";
     suspendOnBatteryOnly = true;
+    monitors.eDP-1.mode = "stretch";
   };
 }

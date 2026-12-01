@@ -25,6 +25,31 @@ in
       ];
       default = "suspend";
     };
+    # Wallpaper per output name: a role from the theme's wallpaper set (main if the theme lacks it)
+    # and a swaybg scaling mode. Unlisted outputs show main, filled.
+    monitors = mkOption {
+      type = types.attrsOf (
+        types.submodule {
+          options = {
+            wallpaper = mkOption {
+              type = types.str;
+              default = "main";
+            };
+            mode = mkOption {
+              type = types.enum [
+                "stretch"
+                "fit"
+                "fill"
+                "center"
+                "tile"
+              ];
+              default = "fill";
+            };
+          };
+        }
+      );
+      default = { };
+    };
     rebuildCommand = mkOption {
       type = types.str;
       default = "sudo nixos-rebuild switch --flake ~/dev/nixus#${config.var.hostname}";

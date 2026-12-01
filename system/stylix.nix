@@ -1,9 +1,11 @@
 # Colors, wallpaper, fonts and cursor. The palette and wallpaper come from a file in themes/,
 # picked per host with `theme = "<file name>";` (default below). A theme file is a function of
-# { fetchWallpaper } returning:
+# { wallpapers } (the catalog in themes/wallpapers.nix) returning:
 #   scheme     tinted-theming scheme name (github.com/tinted-theming/schemes), or base00..base0F hex
 #   polarity   "dark" or "light"
-#   wallpaper  a path, or fetchWallpaper "<path in the wallpapers repo>" "<sha256 hash>"
+#   wallpaper  wallpapers.<name>, or named roles { main = wallpapers.shiri2; wide = wallpapers.glass; }
+#              that hosts assign to outputs with var.monitors
+#              (stylix and unassigned outputs use main)
 #   colors     optional base16 slot overrides on top of the scheme
 #   cursor     optional terminal cursor { color; text; }
 #   ansi       optional terminal palette overrides, ANSI index -> slot, e.g. { "6" = "base0B"; }
@@ -18,24 +20,21 @@
 let
   themeFiles = lib.mapAttrs' (
     file: _: lib.nameValuePair (lib.removeSuffix ".nix" file) ../themes/${file}
-  ) (builtins.readDir ../themes);
+  ) (builtins.removeAttrs (builtins.readDir ../themes) [ "wallpapers.nix" ]);
 
-  # Bump to use wallpapers added since; existing hashes stay valid while their files are unchanged.
-  wallpapersRev = "db123e37bc59367289d94e9fc8c0a1f95f7d2d69";
-  fetchWallpaper =
-    path: hash:
-    pkgs.fetchurl {
-      url = "https://raw.githubusercontent.com/shaunakpandit/wallpapers/${wallpapersRev}/${path}";
-      inherit hash;
-    };
-
+  file = import themeFiles.${config.theme} {
+    wallpapers = import ../themes/wallpapers.nix { inherit (pkgs) fetchurl; };
+  };
   theme = {
     colors = { };
     cursor = null;
     ansi = { };
     nvim = "";
   }
-  // import themeFiles.${config.theme} { inherit fetchWallpaper; };
+  // file
+  // {
+    wallpaper = if lib.isDerivation file.wallpaper then { main = file.wallpaper; } else file.wallpaper;
+  };
 
   # deadnix: skip
   lilex = {
@@ -80,7 +79,7 @@ in
       override = theme.colors;
       # Qt picks icons.dark only when this is "dark".
       inherit (theme) polarity;
-      image = theme.wallpaper;
+      image = theme.wallpaper.main;
       # Dolphin and other Qt/GTK apps have no icons without a theme.
       icons = {
         enable = true;
