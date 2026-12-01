@@ -18,7 +18,7 @@ in
       macos-titlebar-style = "hidden";
 
       window-padding-x = 12;
-      window-padding-y = 4; # top,bottom
+      window-padding-y = 4;
       window-padding-balance = true;
       # ensures that app within ghostty owns background color
       window-padding-color = "extend";
@@ -28,10 +28,7 @@ in
         index: slot: "${index}=${config.lib.stylix.colors.withHashtag.${slot}}"
       ) theme.ansi;
     }
-    // lib.optionalAttrs (theme.cursor != null) {
-      cursor-color = "#${theme.cursor.color}";
-      cursor-text = "#${theme.cursor.text}";
-    };
+    // theme.ghostty;
   };
 
   stylix.targets.ghostty = {

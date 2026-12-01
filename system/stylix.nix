@@ -7,7 +7,9 @@
 #              that hosts assign to outputs with var.monitors
 #              (stylix and unassigned outputs use main)
 #   colors     optional base16 slot overrides on top of the scheme
-#   cursor     optional terminal cursor { color; text; }
+#   ghostty    optional Ghostty settings over stylix's, bare hex, e.g. { cursor-color = "F274B1";
+#              cursor-text = "000000"; selection-background = "333333"; }; unset keys keep
+#              stylix's (cursor-color base05, selection-background base02)
 #   ansi       optional terminal palette overrides, ANSI index -> slot, e.g. { "6" = "base0B"; }
 #   nvim       optional Lua that loads a Neovim colorscheme; stylix's base16 colors otherwise
 # Modules read the selected theme as config.lib.theme, next to config.lib.stylix.colors.
@@ -27,7 +29,7 @@ let
   };
   theme = {
     colors = { };
-    cursor = null;
+    ghostty = { };
     ansi = { };
     nvim = "";
   }
