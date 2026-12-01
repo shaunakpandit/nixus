@@ -1,0 +1,206 @@
+diff --git a/mangobar.c b/mangobar.c
+index aa375c2..26a19f3 100644
+--- a/mangobar.c
++++ b/mangobar.c
+@@ -1273,6 +1273,8 @@ typedef struct {
+   bool is_tray;
+   uint32_t width;
+   int tray_icon_size;
++  pixman_image_t *icon; // fixed-width icon entry (window "icon"); text unused
++  int icon_size;
+ } ModuleEntry;
+ 
+ typedef struct {
+@@ -1401,6 +1403,26 @@ static int append_module_entries(Bar *bar, int id, ModuleEntry *ents, int max,
+                               .module = "layout", .tag = -1};
+     break;
+   case M_TITLE:
++    if (g_cfg.title_icon) {
++      pixman_image_t *icon = tray_app_icon(tray, bar->appid);
++      if (icon) {
++        int size = g_cfg.title_icon_size > 0 ? g_cfg.title_icon_size
++                                             : (int)g_rt->bar_h - 4;
++        if (size > (int)g_rt->bar_h)
++          size = (int)g_rt->bar_h;
++        ModuleStyle *st = &g_rt->st_title;
++        ents[n++] = (ModuleEntry){
++            .text = "",
++            .st = st,
++            .module = "title",
++            .tag = -1,
++            .icon = icon,
++            .icon_size = size,
++            .width = (uint32_t)(size + st->pad_l + st->pad_r + st->margin_l +
++                                st->margin_r)};
++      }
++      break;
++    }
+     if (bar->title[0]) {
+       dst = texts[(*text_n)++];
+       format_value(g_cfg.title_format, bar->title, "", dst, 256);
+@@ -1634,7 +1656,7 @@ static void fit_text_width(const char *text, char *out, size_t outsz,
+ }
+ 
+ static uint32_t module_entry_width(const ModuleEntry *e) {
+-  if (e->is_tray)
++  if (e->is_tray || e->icon)
+     return e->width;
+   if (!e->text || !*e->text)
+     return 0;
+@@ -1647,6 +1669,17 @@ static uint32_t module_entry_width(const ModuleEntry *e) {
+   return mw;
+ }
+ 
++static EntryGeom layout_icon_entry(Bar *bar, const ModuleEntry *e, uint32_t x,
++                                   uint32_t max_x) {
++  uint32_t end = x + e->width < max_x ? x + e->width : max_x;
++  uint32_t x1 = x + (uint32_t)e->st->margin_l;
++  uint32_t x2 = end > x1 + (uint32_t)e->st->margin_r
++                    ? end - (uint32_t)e->st->margin_r
++                    : x1;
++  record_hotspot(bar, e->module, e->tag, x, end);
++  return (EntryGeom){.x0 = x, .x1 = x1, .x2 = x2, .end = end, .paint = x2};
++}
++
+ static EntryGeom layout_tray_entry(Bar *bar, const ModuleEntry *e, uint32_t x,
+                                    uint32_t max_x, uint32_t buf_h) {
+   EntryGeom g = {.x0 = x, .x1 = x, .x2 = x, .end = x + e->width, .paint = x};
+@@ -1811,6 +1844,8 @@ static void entry_signature(const Bar *bar, const ModuleEntry *e, char *ident,
+     if ((size_t)o < ksz - 16)
+       snprintf(key + o, ksz - (size_t)o, "|t%016llx|s%d|n%d",
+                (unsigned long long)th, e->tray_icon_size, n);
++  } else if (e->icon && (size_t)o < ksz - 1) {
++    snprintf(key + o, ksz - (size_t)o, "|i%s", bar->appid);
+   } else if ((size_t)o < ksz - 1) {
+     snprintf(key + o, ksz - (size_t)o, "|%s", e->text ? e->text : "");
+   }
+@@ -1848,6 +1883,10 @@ static pixman_image_t *render_entry_raster(Bar *bar, const LaidEntry *le,
+   if (le->e.is_tray)
+     paint_tray_entry(bar, &le->e, &le->g, y, bar->w_fg, bar->w_mask, bar->w_bg,
+                      buf_h);
++  else if (le->e.icon)
++    draw_tray_icon(bar->w_bg, le->e.icon, le->e.icon_size,
++                   (int)le->g.x1 + le->e.st->pad_l,
++                   top + ((int)buf_h - le->e.icon_size) / 2);
+   else
+     paint_module(bar, le->e.module, le->e.tag, le->e.text, le->e.st, &le->g, y,
+                  bar->w_fg, bar->w_mask, bar->w_bg, buf_h);
+@@ -2164,6 +2203,7 @@ static void draw_bar(Bar *bar) {
+     me.text = text;
+     EntryGeom g = me.is_tray
+                       ? layout_tray_entry(bar, &me, x, left_max, buf_h)
++                  : me.icon ? layout_icon_entry(bar, &me, x, left_max)
+                       : layout_module(bar, me.module, me.tag, me.text, me.st, x,
+                                       buf_h, left_max);
+     laid[laid_n].e = me;
+@@ -2235,6 +2275,7 @@ static void draw_bar(Bar *bar) {
+       me.text = text;
+       EntryGeom g = me.is_tray
+                         ? layout_tray_entry(bar, &me, cx, center_max, buf_h)
++                    : me.icon ? layout_icon_entry(bar, &me, cx, center_max)
+                         : layout_module(bar, me.module, me.tag, me.text, me.st,
+                                         cx, buf_h, center_max);
+       laid[laid_n].e = me;
+@@ -2252,6 +2293,7 @@ static void draw_bar(Bar *bar) {
+     ModuleEntry me = right_ents[i];
+     EntryGeom g = me.is_tray
+                       ? layout_tray_entry(bar, &me, cur_x, right_edge, buf_h)
++                  : me.icon ? layout_icon_entry(bar, &me, cur_x, right_edge)
+                       : layout_module(bar, me.module, me.tag, me.text, me.st,
+                                       cur_x, buf_h, right_edge);
+     laid[laid_n].e = me;
+diff --git a/rtconfig.c b/rtconfig.c
+index 415e084..09eb30b 100644
+--- a/rtconfig.c
++++ b/rtconfig.c
+@@ -544,6 +544,8 @@ static void parse_module_configs(cJSON *root) {
+     m = cJSON_GetObjectItemCaseSensitive(root, "mango/window");
+   if (cJSON_IsObject(m)) {
+     cfg_str(m, "format", parse_target->title_format, sizeof(parse_target->title_format));
++    parse_target->title_icon = cfg_bool(m, "icon", false);
++    parse_target->title_icon_size = cfg_int(m, "icon-size", 0);
+     cfg_alt(m, "title");
+     set_module_actions(m, "title");
+   }
+diff --git a/rtconfig.h b/rtconfig.h
+index f02d134..11ddf7f 100644
+--- a/rtconfig.h
++++ b/rtconfig.h
+@@ -115,6 +115,8 @@ typedef struct {
+   double volume_max;         // percentage
+   char layout_format[64];
+   char title_format[128];
++  bool title_icon;     // window: show the app icon instead of the title
++  int title_icon_size; // px; 0 = bar height - 4
+   char cpu_format[64];
+   char mem_format[64];
+   char clock_time_format[128];
+diff --git a/tray.c b/tray.c
+index c862bd3..8f473e2 100644
+--- a/tray.c
++++ b/tray.c
+@@ -3,6 +3,7 @@
+ #include "sd-bus.h"
+ 
+ #include <arpa/inet.h>
++#include <ctype.h>
+ #include <dirent.h>
+ #include <errno.h>
+ #include <gdk-pixbuf/gdk-pixbuf.h>
+@@ -1453,3 +1454,42 @@ void tray_handle_click(MangobarTray *tray, MangobarTrayItem *sni, double x,
+                              (int)y);
+   }
+ }
++
++pixman_image_t *tray_app_icon(MangobarTray *tray, const char *app_id) {
++  // Several slots so bars on different outputs don't evict each other's icon
++  // mid-frame.
++  static struct {
++    char id[128];
++    pixman_image_t *img;
++  } cache[8];
++  static int next;
++  if (!tray || !app_id || !*app_id)
++    return NULL;
++  for (int i = 0; i < 8; i++)
++    if (cache[i].img && strcmp(cache[i].id, app_id) == 0)
++      return cache[i].img;
++  char lower[128];
++  snprintf(lower, sizeof(lower), "%s", app_id);
++  for (char *p = lower; *p; p++)
++    *p = (char)tolower((unsigned char)*p);
++  char *dot = strrchr(lower, '.');
++  const char *names[] = {app_id, lower, dot && dot[1] ? dot + 1 : NULL};
++  pixman_image_t *img = NULL;
++  for (int i = 0; i < 3 && !img; i++) {
++    if (!names[i])
++      continue;
++    char *path = find_icon(tray, names[i], NULL, 64);
++    if (path) {
++      img = load_icon_from_file(path);
++      free(path);
++    }
++  }
++  if (!img)
++    return NULL;
++  if (cache[next].img)
++    pixman_image_unref(cache[next].img);
++  snprintf(cache[next].id, sizeof(cache[next].id), "%s", app_id);
++  cache[next].img = img;
++  next = (next + 1) % 8;
++  return img;
++}
+diff --git a/tray.h b/tray.h
+index 0e91ed8..291a808 100644
+--- a/tray.h
++++ b/tray.h
+@@ -31,6 +31,9 @@ pixman_image_t *tray_item_icon(MangobarTrayItem *item);
+ // Icon natural size
+ int tray_item_icon_size(MangobarTrayItem *item);
+ unsigned tray_item_icon_rev(MangobarTrayItem *item);
++// Focused window's icon from the icon theme by app id (tried as-is, lowercased,
++// then its last dot segment). Borrowed: valid until the next few lookups.
++pixman_image_t *tray_app_icon(MangobarTray *tray, const char *app_id);
+ // Remove a tray item (e.g. stale service)
+ void tray_remove_item(MangobarTray *tray, MangobarTrayItem *item);
+ // Re-register hosts and re-pull RegisteredStatusNotifierItems
