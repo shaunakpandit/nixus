@@ -1,6 +1,7 @@
 {
   config,
   osConfig,
+  lib,
   pkgs,
   inputs,
   ...
@@ -116,9 +117,6 @@ in
         "SUPER,btn_right,moveresize,curresize"
       ];
 
-      # the bar strip around the pill is transparent; blur_layer would frost it
-      layer_rule = [ "no_blur:1,layer_name:mangobar" ];
-
       window_rule = [
         "is_named_scratchpad:1,width:1000,height:700,title:yazi-scratch"
         "is_named_scratchpad:1,width:1000,height:700,title:cliamp-scratch"
@@ -172,9 +170,9 @@ in
       border_px = 2;
       blur = 1;
       blur_layer = 1;
-      # translucent windows flicker on the AW3225QF at 240 Hz (NVIDIA); keep them opaque
-      focused_opacity = 1.0;
-      unfocused_opacity = 1.0;
+      # translucent windows flicker on the AW3225QF at 240 Hz (NVIDIA); keep them opaque (t14 overrides)
+      focused_opacity = lib.mkDefault 1.0;
+      unfocused_opacity = lib.mkDefault 1.0;
       cursor_size = config.stylix.cursor.size;
       cursor_theme = config.stylix.cursor.name;
       border_color = "0x${c.base00}ff";
