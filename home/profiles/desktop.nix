@@ -5,7 +5,7 @@
     ../mango
     ../ghostty.nix
     ../librewolf.nix
-    ../waybar.nix
+    ../mangobar.nix
     ../fuzzel.nix
     ../dunst.nix
     ../capture.nix

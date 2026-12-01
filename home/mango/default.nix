@@ -116,6 +116,9 @@ in
         "SUPER,btn_right,moveresize,curresize"
       ];
 
+      # the bar strip around the pill is transparent; blur_layer would frost it
+      layer_rule = [ "no_blur:1,layer_name:mangobar" ];
+
       window_rule = [
         "is_named_scratchpad:1,width:1000,height:700,title:yazi-scratch"
         "is_named_scratchpad:1,width:1000,height:700,title:cliamp-scratch"
@@ -219,7 +222,6 @@ in
     };
 
     autostart_sh = ''
-        waybar &
         swaybg \
           -o eDP-1 -i "$HOME/dev/nixus/walls/shiri2.JPG" -m stretch \
           -o DP-4 -i "$HOME/dev/nixus/walls/glass.jpeg" -m fit \
