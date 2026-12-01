@@ -75,6 +75,8 @@ in
   # docs: https://nix-community.github.io/stylix/
   stylix = {
     enable = true;
+    # Stylix master lags nixos-unstable's release number after each branch-off; home-manager inherits this.
+    enableReleaseChecks = false;
     # https://github.com/tinted-theming/schemes
     # base0B is the highlight I love. see mango config for manually setting color
     # base05 white
