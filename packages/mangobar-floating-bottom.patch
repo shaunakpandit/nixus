@@ -1,0 +1,144 @@
+diff --git a/mangobar.c b/mangobar.c
+index b2cd672..aa375c2 100644
+--- a/mangobar.c
++++ b/mangobar.c
+@@ -256,6 +256,7 @@ typedef struct {
+   ModuleStyle st_custom[MANGOBAR_MAX_CUSTOM];
+   ModuleStyle st_overview, st_separator, st_tray, st_bar, st_bar_sel;
+   int bar_top;
++  int bar_gap; // bottom bar: #bar margin-top, applied below the bar
+   uint32_t bar_h;
+   uint32_t bar_left, bar_right;
+   char brightness_dev[64];
+@@ -1429,6 +1430,8 @@ static int append_module_entries(Bar *bar, int id, ModuleEntry *ents, int max,
+     break;
+   case M_BRIGHTNESS:
+     {
++      if (!g_rt->brightness_dev[0]) // no backlight (desktops): hide
++        break;
+       const char *bicon = level_icon(g_cfg.brightness_icons,
+                                      g_cfg.brightness_icon_count,
+                                      bar->brightness_pct);
+@@ -2190,9 +2193,10 @@ static void draw_bar(Bar *bar) {
+   }
+ 
+   // Middle background
+-  bool mid_valid = right_start > left_end;
+-  int mid_x0 = (int)(left_end * (uint32_t)scale);
+-  int mid_x1 = (int)(right_start * (uint32_t)scale);
++  // #bar background spans the whole inset bar, painted rounded below.
++  bool mid_valid = right_edge > g_rt->bar_left;
++  int mid_x0 = (int)(g_rt->bar_left * (uint32_t)scale);
++  int mid_x1 = (int)(right_edge * (uint32_t)scale);
+   int mid_y0 = top * scale;
+   int mid_y1 = (top + (int)buf_h) * scale;
+   pixman_color_t *mid_color =
+@@ -2339,22 +2343,44 @@ static void draw_bar(Bar *bar) {
+   bar->mid_key = mid_key;
+   bar->paint_all = false;
+ 
++  cairo_surface_t *mid_cs = NULL;
++  cairo_t *mid_cr = NULL;
++  if (mid_valid && dmg.n > 0) {
++    mid_cs = cairo_image_surface_create_for_data(
++        (unsigned char *)pixman_image_get_data(bar->cache),
++        CAIRO_FORMAT_ARGB32, pixman_image_get_width(bar->cache),
++        pixman_image_get_height(bar->cache),
++        pixman_image_get_stride(bar->cache));
++    mid_cr = cairo_create(mid_cs);
++    cairo_set_antialias(mid_cr, CAIRO_ANTIALIAS_BEST);
++    double r, g, b, a;
++    pixman_color_to_doubles(mid_color, &r, &g, &b, &a);
++    cairo_set_source_rgba(mid_cr, r, g, b, a);
++  }
+   for (int r = 0; r < dmg.n; r++) {
+     clear_box(bar->cache, dmg.x0[r], dmg.y0[r], dmg.x1[r], dmg.y1[r]);
+-    if (mid_valid) {
+-      int x0 = mid_x0 > dmg.x0[r] ? mid_x0 : dmg.x0[r];
+-      int y0 = mid_y0 > dmg.y0[r] ? mid_y0 : dmg.y0[r];
+-      int x1 = mid_x1 < dmg.x1[r] ? mid_x1 : dmg.x1[r];
+-      int y1 = mid_y1 < dmg.y1[r] ? mid_y1 : dmg.y1[r];
+-      if (x1 > x0 && y1 > y0)
+-        pixman_image_fill_boxes(PIXMAN_OP_SRC, bar->cache, mid_color, 1,
+-                                &(pixman_box32_t){x0, y0, x1, y1});
++    if (mid_cr) {
++      cairo_save(mid_cr);
++      cairo_rectangle(mid_cr, dmg.x0[r], dmg.y0[r], dmg.x1[r] - dmg.x0[r],
++                      dmg.y1[r] - dmg.y0[r]);
++      cairo_clip(mid_cr);
++      cairo_rounded_rect(mid_cr, mid_x0, mid_y0, mid_x1 - mid_x0,
++                         mid_y1 - mid_y0,
++                         module_radius(&g_rt->st_bar, buf_h) * scale);
++      cairo_fill(mid_cr);
++      cairo_restore(mid_cr);
++      cairo_surface_flush(mid_cs);
+     }
+     for (int i = 0; i < next_n; i++)
+       blit_clipped(next[i].raster, bar->cache, (int)next[i].x0,
+                    (int)next[i].y0, dmg.x0[r], dmg.y0[r], dmg.x1[r], dmg.y1[r]);
+   }
+ 
++  if (mid_cr) {
++    cairo_destroy(mid_cr);
++    cairo_surface_destroy(mid_cs);
++  }
++
+   if (getenv("MANGOBAR_DUMPPNG") && (bar->atags || bar->ctags) && dmg.n > 0) {
+     cairo_surface_t *dumps = cairo_image_surface_create_for_data(
+         (unsigned char *)pixman_image_get_data(bar->cache),
+@@ -2493,10 +2519,13 @@ static void bar_create_surface(Bar *bar) {
+                                      &layer_surface_listener, bar);
+   zwlr_layer_surface_v1_set_size(bar->layer_surface, 0,
+                                  rt->bar_h + rt->bar_top);
+-  zwlr_layer_surface_v1_set_anchor(bar->layer_surface,
+-                                   ZWLR_LAYER_SURFACE_V1_ANCHOR_TOP |
+-                                       ZWLR_LAYER_SURFACE_V1_ANCHOR_LEFT |
+-                                       ZWLR_LAYER_SURFACE_V1_ANCHOR_RIGHT);
++  zwlr_layer_surface_v1_set_anchor(
++      bar->layer_surface,
++      (cfg->position_bottom ? ZWLR_LAYER_SURFACE_V1_ANCHOR_BOTTOM
++                            : ZWLR_LAYER_SURFACE_V1_ANCHOR_TOP) |
++          ZWLR_LAYER_SURFACE_V1_ANCHOR_LEFT |
++          ZWLR_LAYER_SURFACE_V1_ANCHOR_RIGHT);
++  zwlr_layer_surface_v1_set_margin(bar->layer_surface, 0, 0, rt->bar_gap, 0);
+   zwlr_layer_surface_v1_set_exclusive_zone(bar->layer_surface,
+                                            rt->bar_h + rt->bar_top);
+   wl_surface_commit(bar->wl_surface);
+@@ -5841,6 +5870,11 @@ static void init_profile_styles(ProfileRuntime *rt, MangoConfigProfile *profile)
+   rt->bar_left = bar_s.margin_left_set ? (uint32_t)bar_s.margin_left : 0;
+   rt->bar_right = bar_s.margin_right_set ? (uint32_t)bar_s.margin_right : 0;
+   rt->bar_h = (uint32_t)profile->config.bar_height;
++  rt->bar_gap = 0;
++  if (profile->config.position_bottom) {
++    rt->bar_gap = rt->bar_top;
++    rt->bar_top = 0;
++  }
+ }
+ 
+ int main(int argc, char **argv) {
+diff --git a/rtconfig.c b/rtconfig.c
+index 7e3fd89..415e084 100644
+--- a/rtconfig.c
++++ b/rtconfig.c
+@@ -921,6 +921,9 @@ static int parse_object_into(cJSON *root, MangoConfig *cfg) {
+     else
+       cfg->layer = 2;
+   }
++  if ((v = cJSON_GetObjectItemCaseSensitive(root, "position")) &&
++      cJSON_IsString(v))
++    cfg->position_bottom = strcmp(v->valuestring, "bottom") == 0;
+   // CSS style file (accepts "css" or "style")
+   v = cJSON_GetObjectItemCaseSensitive(root, "css");
+   if (!cJSON_IsString(v))
+diff --git a/rtconfig.h b/rtconfig.h
+index 48d9dc4..f02d134 100644
+--- a/rtconfig.h
++++ b/rtconfig.h
+@@ -88,6 +88,7 @@ typedef struct {
+   int buffer_scale;
+   int radius_default;
+   int layer;
++  bool position_bottom;
+   int max_title_len;
+   int sys_interval;
+   int cpu_interval; // seconds; 0 = use sys_interval
