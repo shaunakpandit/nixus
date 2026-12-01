@@ -186,7 +186,6 @@
           "Bash(nix shell:*)"
           "Bash(nix-shell:*)"
           "Bash(nix develop:*)"
-          "Bash(nix fmt:*)"
 
           # Activation and lock bumps are the user's job. Activation can't work
           # in the container anyway (no root, systemd, or system profile).
