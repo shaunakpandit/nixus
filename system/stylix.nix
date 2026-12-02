@@ -2,11 +2,13 @@
 # picked per host with `var.theme = "<file name>";`, and the font with `var.font` (both in var.nix).
 # A theme file is a function of { wallpapers } (the catalog in themes/wallpapers.nix) returning:
 #   scheme     tinted-theming scheme name (github.com/tinted-theming/schemes), or base00..base0F hex
-#   polarity   "dark" or "light"; also picks Claude Code's light or dark ANSI theme
+#   polarity   "dark" or "light"
 #   wallpaper  wallpapers.<name>, or named roles { main = wallpapers.shiri2; wide = wallpapers.glass; }
 #              that hosts assign to outputs with var.monitors
 #              (stylix and unassigned outputs use main)
 #   colors     optional base16 slot overrides on top of the scheme
+#   opacity    optional { focused, unfocused, bar }, 0 to 1, defaulting to 0.85, 0.8 and 1;
+#              a host's var.opacity overrides it
 #   ghostty    optional Ghostty settings over stylix's, bare hex, e.g. { cursor-color = "F274B1";
 #              cursor-text = "000000"; selection-background = "333333"; }; unset keys keep
 #              stylix's (cursor-color base05, selection-background base02)
@@ -44,6 +46,12 @@ let
         else
           file.scheme;
       wallpaper = if lib.isDerivation file.wallpaper then { main = file.wallpaper; } else file.wallpaper;
+      opacity = {
+        focused = 0.85;
+        unfocused = 0.8;
+        bar = 1;
+      }
+      // file.opacity or { };
     };
   theme = load config.var.theme;
 in

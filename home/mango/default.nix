@@ -8,6 +8,18 @@
 }:
 let
   c = config.lib.stylix.colors;
+  inherit (config.var) opacity;
+  blurred =
+    if
+      lib.any (value: value < 1) [
+        opacity.focused
+        opacity.unfocused
+        opacity.bar
+      ]
+    then
+      1
+    else
+      0;
 in
 {
   imports = [ inputs.mangowm.hmModules.mango ];
@@ -165,10 +177,10 @@ in
 
       # visual styles
       border_px = 2;
-      blur = lib.mkDefault 1;
-      blur_layer = lib.mkDefault 1;
-      focused_opacity = lib.mkDefault 0.85;
-      unfocused_opacity = lib.mkDefault 0.80;
+      blur = blurred;
+      blur_layer = blurred;
+      focused_opacity = opacity.focused;
+      unfocused_opacity = opacity.unfocused;
       cursor_size = config.stylix.cursor.size;
       cursor_theme = config.stylix.cursor.name;
       border_color = "0x${c.base00}ff";

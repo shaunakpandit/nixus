@@ -9,6 +9,12 @@ let
   c = config.lib.stylix.colors;
   json = pkgs.formats.json { };
   signal = 9;
+  # #RRGGBBAA, with the alpha from var.opacity.bar.
+  background = "#${c.base00}${
+    lib.toLower (
+      lib.fixedWidthString 2 "0" (lib.toHexString (builtins.floor (config.var.opacity.bar * 255)))
+    )
+  }";
 
   # Prints the caffeine state for the bar, or flips it with `toggle`.
   caffeine = pkgs.writeShellApplication {
@@ -168,13 +174,13 @@ in
       }
       /* margin-top is the gap under the bottom bar; left/right inset it from the screen edges. */
       #bar {
-        background: #${c.base00};
+        background: ${background};
         margin: 8px 12px;
         /* clamped to half the height: a pill. mangobar drops the sign, so -1 means 1px. */
         border-radius: 100px;
       }
       #bar.sel {
-        background: #${c.base00};
+        background: ${background};
       }
       #tags {
         padding: 0px 6px;

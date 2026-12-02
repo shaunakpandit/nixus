@@ -53,6 +53,20 @@ in
       default = "zed-mono";
       apply = name: fonts.${name};
     };
+    # Window and bar opacity, 0 to 1; the theme's (system/stylix.nix) unless the host sets them.
+    # Mango blurs behind windows and layers only while one of these is below 1.
+    opacity = mkOption {
+      type = types.submodule {
+        options = lib.genAttrs [ "focused" "unfocused" "bar" ] (
+          name:
+          mkOption {
+            type = types.numbers.between 0 1;
+            default = config.lib.theme.opacity.${name};
+          }
+        );
+      };
+      default = { };
+    };
     # xkb_rules_options for mango, e.g. "caps:ctrl_modifier".
     remap = mkOption {
       type = types.str;

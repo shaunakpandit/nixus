@@ -24,6 +24,11 @@
   };
   polarity = "light";
   wallpaper = wallpapers.shiri2;
+  opacity = {
+    focused = 0.80;
+    unfocused = 0.75;
+    bar = 0.75;
+  };
   # Cursor: negative of Proton's brand purple 6D4AFF (see themes/darkmetal-proton.nix).
   ghostty = {
     cursor-color = "1D0096";

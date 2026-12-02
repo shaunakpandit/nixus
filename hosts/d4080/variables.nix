@@ -7,6 +7,12 @@
     font = "lilex";
     idleScreenOff = false;
     idleSleep = "suspend-then-hibernate";
+    # Translucent and blurred windows flicker on the AW3225QF at 240 Hz (NVIDIA); opaque turns blur off.
+    opacity = {
+      focused = 1;
+      unfocused = 1;
+      bar = 1;
+    };
     monitors = {
       DP-4 = {
         wallpaper = "wide";

@@ -36,9 +36,11 @@ in
 
   # ANSI mode takes the terminal's (stylix's) colors. Highlights get the theme's accents instead,
   # since limited-palette themes keep ANSI blue, magenta and cyan gray, and diffs its green and red.
+  # dark-ansi even for light themes: stylix's ANSI black and white are the theme's background and
+  # foreground, which is what dark-ansi assumes; light-ansi paints prompts on "white", the foreground.
   home.file.".claude/themes/stylix.json".text = builtins.toJSON {
     name = "Stylix";
-    base = "${config.lib.theme.polarity}-ansi";
+    base = "dark-ansi";
     overrides = {
       suggestion = "#${colors.base0B}";
       permission = "#${colors.base0B}";

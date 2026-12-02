@@ -26,7 +26,11 @@ in
       set -gq allow-passthrough on
       set -g visual-activity off
       set -wg automatic-rename on
-
+      ${lib.optionalString (config.home.sessionVariables ? FZF_DEFAULT_OPTS) ''
+        # Popups and new panes inherit the server's environment, which keeps the fzf colors of the
+        # theme tmux started under; reloading this file brings them up to date.
+        set-environment -g FZF_DEFAULT_OPTS "${config.home.sessionVariables.FZF_DEFAULT_OPTS}"
+      ''}
       ## STATUS BAR:
       set -g status-position top
       set -g status-justify absolute-centre

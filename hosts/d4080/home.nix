@@ -26,11 +26,6 @@
     mmsg dispatch focusmon,DP-4
   '';
   wayland.windowManager.mango.settings = {
-    # translucent and blurred windows flicker on the AW3225QF at 240 Hz (NVIDIA)
-    focused_opacity = 1.0;
-    unfocused_opacity = 1.0;
-    blur = 0;
-    blur_layer = 0;
     # clichat as a tall narrow window: sizes <= 1 are fractions of the monitor; no offsets means centered.
     # A smaller font than the 12pt default, so the chat keeps its layout in the narrow window.
     window_rule = [ "is_named_scratchpad:1,width:0.16,height:0.47,title:clichat-scratch" ];
