@@ -123,8 +123,8 @@ in
         "is_named_scratchpad:1,width:1000,height:700,title:term-scratch"
         "is_named_scratchpad:1,width:1000,height:700,title:btop-scratch"
         "is_named_scratchpad:1,width:1000,height:700,title:notes-scratch"
-        # iPhone Pro Max screen size (440x956 points); no offsets, so mango centers it
-        "is_named_scratchpad:1,width:440,height:956,title:clichat-scratch"
+        # tall narrow chat window: sizes <= 1 are fractions of the monitor, and no offsets means centered
+        "is_named_scratchpad:1,width:0.35,height:0.9,title:clichat-scratch"
         "monitor:eDP-1,title:newsboat-2,is_floating:1,tags:2,offset_x:-95,offset_y:78,width:813,height:966"
         "monitor:eDP-1,title:btop-2,is_floating:1,tags:2,offset_x:90,offset_y:-80,width:980,height:568"
         "monitor:eDP-1,title:cava-2,is_floating:1,tags:2,offset_x:73,offset_y:80,width:692,height:273"
