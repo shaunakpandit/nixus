@@ -78,6 +78,11 @@ in
         "b"
       ];
       focus_pane_down = [ ];
+      # tmux's session chooser; workspaces are Vimma's sessions.
+      workspace_picker = [
+        "prefix+s"
+        "prefix+w"
+      ];
       # As in Firefox, text fields included (Vimma's ctrl+w there deletes a word).
       close_tab = [
         "ctrl+w"

@@ -39,6 +39,15 @@ let
       substituteInPlace omni/chrome/browser/content/browser/vimma/core/{picker,grep}.mjs \
         --replace-fail $'case "ctrl+n":\n      return' $'case "ctrl+n":\n    case "ctrl+j":\n      return' \
         --replace-fail $'case "ctrl+p":\n      return' $'case "ctrl+p":\n    case "ctrl+k":\n      return'
+      # Not upstream: the workspace picker opens typing, as tab search does (zap style). Moving
+      # a tab from the side panel keeps browse mode, where its Enter becomes m; typing would type it.
+      substituteInPlace omni/chrome/browser/content/browser/vimma/ui/picker.mjs \
+        --replace-fail 'hint: "j/k move · / search · Enter switch · m move tab here · Esc close",' \
+          $'hint: "type to search · ctrl+j/k move · Enter switch · Esc close",\n  typeFirst: true,' \
+        --replace-fail '"j/k move · / search · Enter go · Esc keep the new tab"' \
+          '"type to search · ctrl+j/k move · Enter go · Esc keep the new tab"' \
+        --replace-fail $'this.open();\n    this.row = tab;' \
+          $'this.open();\n    this.state = { ...this.state, mode: "browse" };\n    this.render();\n    this.row = tab;'
       rm browser/omni.ja
       (cd omni && zip -qr0X ../browser/omni.ja .)
       rm -r omni
