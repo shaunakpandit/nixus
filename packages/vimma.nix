@@ -27,6 +27,22 @@ let
   unwrapped = firefox-bin-unwrapped.overrideAttrs (old: {
     pname = "vimma-unwrapped";
     inherit version src;
+    nativeBuildInputs = old.nativeBuildInputs ++ [
+      pkgs.unzip
+      pkgs.zip
+    ];
+    # Backport of upstream 58c361d (#1874): ctrl+j and ctrl+k move in every picker and in live
+    # grep, as ctrl+n and ctrl+p do. The patterns exist only before that change, so the first
+    # release that has it fails here: drop this then.
+    postPatch = ''
+      unzip -q browser/omni.ja -d omni
+      substituteInPlace omni/chrome/browser/content/browser/vimma/core/{picker,grep}.mjs \
+        --replace-fail $'case "ctrl+n":\n      return' $'case "ctrl+n":\n    case "ctrl+j":\n      return' \
+        --replace-fail $'case "ctrl+p":\n      return' $'case "ctrl+p":\n    case "ctrl+k":\n      return'
+      rm browser/omni.ja
+      (cd omni && zip -qr0X ../browser/omni.ja .)
+      rm -r omni
+    '';
     installPhase = ''
       mkdir -p $out/lib/vimma $out/bin
       cp -r * $out/lib/vimma
