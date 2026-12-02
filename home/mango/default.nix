@@ -122,9 +122,6 @@ in
         "is_named_scratchpad:1,width:1000,height:700,title:term-scratch"
         "is_named_scratchpad:1,width:1000,height:700,title:btop-scratch"
         "is_named_scratchpad:1,width:1000,height:700,title:notes-scratch"
-        "monitor:eDP-1,title:newsboat-2,is_floating:1,tags:2,offset_x:-95,offset_y:78,width:813,height:966"
-        "monitor:eDP-1,title:btop-2,is_floating:1,tags:2,offset_x:90,offset_y:-80,width:980,height:568"
-        "monitor:eDP-1,title:cava-2,is_floating:1,tags:2,offset_x:73,offset_y:80,width:692,height:273"
         "monitor:model:AW3225QF,app_id:starcitizen.exe"
         "unfocused_opacity:1.0,title:.*YouTube.*"
         "unfocused_opacity:1.0,app_id:iptvnator"
@@ -199,8 +196,11 @@ in
         "id:2,layout_name:dwindle"
         "id:3,layout_name:right_tile"
         "id:4,layout_name:right_tile"
-        # "id:1,monitor_model:AW3225QF, layout_name:right_tile"
-        # "id:2,monitor_model:AW3225QF, layout_name:scroller"
+        "id:1,monitor_model:AW3225QF,layout_name:dwindle"
+        "id:2,monitor_model:AW3225QF,layout_name:dwindle"
+        "id:3,monitor_model:AW3225QF,layout_name:scroller"
+        "id:4,monitor_model:AW3225QF,layout_name:scroller"
+        "id:5,monitor_model:AW3225QF,layout_name:scroller"
         "id:1,monitor_model:27GN950, layout_name:dwindle"
         "id:2,monitor_model:27GN950, layout_name:dwindle"
       ];
@@ -218,20 +218,17 @@ in
     };
 
     autostart_sh = ''
-        swaybg -i ${config.stylix.image} -m fill ${
-          lib.concatStrings (
-            lib.mapAttrsToList (
-              output: monitor:
-              "-o ${output} -i ${
-                config.lib.theme.wallpaper.${monitor.wallpaper} or config.lib.theme.wallpaper.main
-              } -m ${monitor.mode} "
-            ) config.var.monitors
-          )
-        }&
-        wl-paste --type text --watch cliphist store & 
-      ghostty --title=cava-2 -e cava &
-      ghostty --title=btop-2 -e btop &
-      ghostty --title=newsboat-2 -e newsboat &
+      swaybg -i ${config.stylix.image} -m fill ${
+        lib.concatStrings (
+          lib.mapAttrsToList (
+            output: monitor:
+            "-o ${output} -i ${
+              config.lib.theme.wallpaper.${monitor.wallpaper} or config.lib.theme.wallpaper.main
+            } -m ${monitor.mode} "
+          ) config.var.monitors
+        )
+      }&
+      wl-paste --type text --watch cliphist store &
     '';
   };
 }
