@@ -22,7 +22,7 @@
     base0F = "9B9B9B";
   };
   polarity = "light";
-  wallpaper = wallpapers.glass;
+  wallpaper = wallpapers.shiri2;
   # Cursor: negative of black-metal-immortal's pink F274B1 (see themes/black-metal-immortal.nix).
   ghostty = {
     cursor-color = "740B3E";
