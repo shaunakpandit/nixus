@@ -20,6 +20,10 @@
     ${lib.getExe pkgs.xrandr} --output DP-4 --primary
     mmsg dispatch focusmon,DP-4
   '';
+  # clichat as a tall narrow window: sizes <= 1 are fractions of the monitor; no offsets means centered
+  wayland.windowManager.mango.settings.window_rule = [
+    "is_named_scratchpad:1,width:0.13,height:0.45,title:clichat-scratch"
+  ];
 
   home.stateVersion = "25.11";
 }
