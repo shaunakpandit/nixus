@@ -38,7 +38,11 @@ in
     };
     profiles.void = {
       isDefault = true;
-      inherit (librewolf) settings;
+      settings = librewolf.settings // {
+        # The agent window's CLI program. Vimma keeps it here, not in config.toml, and calls
+        # the claude provider "not set up" until it is set.
+        "vimma.agent.cli.claude-code.path" = lib.getExe' config.programs.claude-code.finalPackage "claude";
+      };
       # Not the whole submodule: its read-only search file is LibreWolf's.
       search = {
         inherit (librewolf.search)
