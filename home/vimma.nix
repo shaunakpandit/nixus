@@ -66,14 +66,21 @@ in
     keys = {
       prefix = "ctrl+a";
       split_vertical = [ "prefix+|" ];
-      # prefix j is the window zap in tmux; it takes focus_pane_down's default, so that keeps ctrl+w j.
+      # prefix j is the window zap in tmux; it takes focus_pane_down's default, which keeps ctrl+j.
       goto_picker = [
         "prefix+j"
         "prefix+g"
         "ctrl+shift+a"
         "b"
       ];
-      focus_pane_down = [ "ctrl+w j" ];
+      focus_pane_down = [ ];
+      # As in Firefox, text fields included (Vimma's ctrl+w there deletes a word).
+      close_tab = [
+        "ctrl+w"
+        "prefix+shift+x"
+        "ctrl+f4"
+        "x"
+      ];
       # Firefox's history library had ctrl+shift+h.
       history_library = [ ];
       move_tab_left = [
@@ -95,6 +102,23 @@ in
       "J" = "previous_tab";
       "K" = "next_tab";
     };
+    # Vim's ctrl+w pane keys, so ctrl+w closes at once instead of waiting for a second key. Panes
+    # keep ctrl+h/j/k/l, prefix z, prefix shift+h/j/k/l and prefix r.
+    unbind.normal = map (key: "<C-w>${key}") [
+      "h"
+      "j"
+      "k"
+      "l"
+      "H"
+      "J"
+      "K"
+      "L"
+      "o"
+      "<"
+      ">"
+      "+"
+      "-"
+    ];
 
     # Every palette key, since [theme.colors] fills in none. base16 has no bright or darker
     # shades, and the base24 slots skip the theme's overrides. The accent is tmux's.
