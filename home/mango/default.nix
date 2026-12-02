@@ -126,6 +126,8 @@ in
         "monitor:eDP-1,title:btop-2,is_floating:1,tags:2,offset_x:90,offset_y:-80,width:980,height:568"
         "monitor:eDP-1,title:cava-2,is_floating:1,tags:2,offset_x:73,offset_y:80,width:692,height:273"
         "monitor:model:AW3225QF,app_id:starcitizen.exe"
+        "unfocused_opacity:1.0,title:.*YouTube.*"
+        "unfocused_opacity:1.0,app_id:iptvnator"
         "monitor:model:AW3225QF,vrr_only_fullscreen:1"
       ];
 
@@ -166,11 +168,10 @@ in
 
       # visual styles
       border_px = 2;
-      blur = 1;
-      blur_layer = 1;
-      # translucent windows flicker on the AW3225QF at 240 Hz (NVIDIA); keep them opaque (t14 overrides)
-      focused_opacity = lib.mkDefault 1.0;
-      unfocused_opacity = lib.mkDefault 1.0;
+      blur = lib.mkDefault 1;
+      blur_layer = lib.mkDefault 1;
+      focused_opacity = lib.mkDefault 0.85;
+      unfocused_opacity = lib.mkDefault 0.80;
       cursor_size = config.stylix.cursor.size;
       cursor_theme = config.stylix.cursor.name;
       border_color = "0x${c.base00}ff";
@@ -190,8 +191,7 @@ in
       monitor_rule = [
         "name:eDP-1, scale:1"
         "model:27GN950, width:3840, height:2160, refresh:144, hdr:1, x:0, y:0, rr:3, vrr:1"
-        # desktop VRR makes the QD-OLED flicker on every frame-rate change; the vrr_only_fullscreen window rule turns it on for games
-        "model:AW3225QF, width:3840, height:2160, scale: 1.25, refresh:239.99, hdr:1, vrr:0, x:2160, y:0"
+        "model:AW3225QF, width:3840, height:2160, scale: 1.25, refresh:239.99, hdr:1, vrr:2, x:2160, y:0"
       ];
 
       tag_rule = [
