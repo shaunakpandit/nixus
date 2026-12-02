@@ -24,6 +24,7 @@ Prefer enforcement over prose: when a mistake happens twice, turn it into a chec
 | A host directory holds only its four files | `checks.repo-rules` |
 | A host running pihole has a DNS fallback outside itself | assertion in `containers/pihole.nix`, `checks.pihole-dns-fallback` |
 | rclone password fields (Proton Drive's password, OTP seed) are written with `--obscure`, not through `programs.rclone` secrets | assertion in `home/protondrive.nix`, `checks.protondrive-obscured-secrets` |
+| Firefox prefs given to a stock-Firefox browser (Vimma) call only stock autoconfig functions, not LibreWolf's `setEnv` | build of `packages/autoconfig.nix`, `checks.vimma-autoconfig` |
 | A host-network container opens its ports in its own file | assertion in `system/virtualisation.nix` |
 | Every published container port is open on its host (containers reach each other through it) | derived in `system/virtualisation.nix` with the parser in `ports.nix`; `checks.published-ports-open`, `checks.port-parser` |
 | Host values (`config.var.*`) exist and have the right type | option types in `var.nix` |

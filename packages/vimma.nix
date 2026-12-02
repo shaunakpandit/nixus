@@ -11,7 +11,7 @@
   runCommand,
   wrapFirefox,
   ...
-}:
+}@pkgs:
 let
   version = "0.1.26";
   src = fetchurl {
@@ -47,4 +47,12 @@ let
     };
   });
 in
-wrapFirefox unwrapped { inherit (librewolf-unwrapped) extraPrefsFiles extraPoliciesFiles; }
+wrapFirefox unwrapped {
+  extraPrefsFiles = [
+    (import ./autoconfig.nix pkgs {
+      name = "librewolf";
+      files = librewolf-unwrapped.extraPrefsFiles;
+    })
+  ];
+  inherit (librewolf-unwrapped) extraPoliciesFiles;
+}

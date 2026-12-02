@@ -87,6 +87,26 @@ in
     ) "home/protondrive.nix no longer catches password fields passed through programs.rclone secrets.";
     pkgs.emptyFile;
 
+  # The Vimma outage: LibreWolf's cfg called setEnv, which stock Firefox's autoconfig lacks, so
+  # Vimma stopped at startup. Feed packages/autoconfig.nix that cfg without its stub and require it to fail.
+  vimma-autoconfig =
+    let
+      failure = pkgs.testers.testBuildFailure (
+        import ./packages/autoconfig.nix pkgs {
+          name = "librewolf";
+          files = pkgs.librewolf-unwrapped.extraPrefsFiles;
+          stub = false;
+        }
+      );
+    in
+    pkgs.runCommandLocal "vimma-autoconfig" { } ''
+      grep -q "setEnv is not defined" ${failure}/testBuildFailure.log || {
+        echo "packages/autoconfig.nix no longer catches LibreWolf's setEnv call." >&2
+        exit 1
+      }
+      touch $out
+    '';
+
   # The glance outage: containers reach each other through the host's address, and that traffic
   # goes through the NixOS firewall even though LAN traffic to the same ports doesn't. On every host,
   # each published container port must be open.
