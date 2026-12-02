@@ -175,6 +175,27 @@ let
           {
             size = "small";
             widgets = [
+              {
+                type = "bookmarks";
+                groups = [
+                  {
+                    links = [
+                      {
+                        title = "GitHub";
+                        url = "https://github.com";
+                      }
+                      {
+                        title = "Proton Mail";
+                        url = "https://mail.proton.me";
+                      }
+                      {
+                        title = "Proton Drive";
+                        url = "https://drive.proton.me";
+                      }
+                    ];
+                  }
+                ];
+              }
               { type = "calendar"; }
               {
                 type = "server-stats";
