@@ -260,6 +260,18 @@ in
         "toolkit.legacyUserProfileCustomizations.stylesheets" = true;
         "layout.css.prefers-color-scheme.content-override" = 0;
 
+        # Paint every page in the stylix palette (Settings → Colors → Override: Always).
+        # The .dark variants apply when the page gets the dark color scheme, as above.
+        "browser.display.document_color_use" = 2;
+        "browser.display.background_color" = c.base00;
+        "browser.display.background_color.dark" = c.base00;
+        "browser.display.foreground_color" = c.base05;
+        "browser.display.foreground_color.dark" = c.base05;
+        "browser.anchor_color" = c.base0D;
+        "browser.anchor_color.dark" = c.base0D;
+        "browser.visited_color" = c.base0E;
+        "browser.visited_color.dark" = c.base0E;
+
         # Extensions are pinned by flake.lock and updated with
         # `nix flake update`, so enable them without a prompt and don't let
         # the browser update them (a rebuild would revert it anyway).
