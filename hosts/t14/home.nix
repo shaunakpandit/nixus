@@ -7,6 +7,7 @@ in
   imports = [
     ./variables.nix
     ../../home/profiles/desktop.nix
+    ../../home/vimma.nix
     ../../home/mango/dashboard.nix
     ../../home/nightlight.nix
     ../../home/tradingview.nix

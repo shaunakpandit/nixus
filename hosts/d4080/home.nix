@@ -8,6 +8,7 @@
   imports = [
     ./variables.nix
     ../../home/profiles/desktop.nix
+    ../../home/vimma.nix
     ../../home/discord.nix
     ../../home/dolphin.nix
     ../../home/helium.nix
