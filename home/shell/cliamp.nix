@@ -79,7 +79,16 @@ in
     };
   };
 
+  # Stylix colors cava only through its rainbow gradient (base0E..base08).
+  stylix.targets.cava.rainbow.enable = true;
   programs.cava = {
     enable = true;
+    # bars = 0 fills the window width; thinner bars with no gap means more of them.
+    settings.general = {
+      bars = 0;
+      bar_width = 1;
+      bar_spacing = 0;
+      framerate = 240;
+    };
   };
 }
