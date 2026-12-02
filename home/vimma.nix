@@ -73,14 +73,12 @@ in
       # prefix j is the window zap in tmux; it takes focus_pane_down's default, which keeps ctrl+j.
       goto_picker = [
         "prefix+j"
-        "prefix+g"
         "ctrl+shift+a"
         "b"
       ];
       focus_pane_down = [ ];
-      # tmux's session chooser; workspaces are Vimma's sessions.
       workspace_picker = [
-        "prefix+s"
+        "prefix+g"
         "prefix+w"
       ];
       # As in Firefox, text fields included (Vimma's ctrl+w there deletes a word).
