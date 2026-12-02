@@ -5,6 +5,7 @@
     username = "void";
     theme = "darkmetal-proton";
     font = "lilex";
+    idleScreenOff = false;
     idleSleep = "suspend-then-hibernate";
     monitors = {
       DP-4 = {
