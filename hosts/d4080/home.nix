@@ -25,9 +25,14 @@
     ${lib.getExe pkgs.xrandr} --output DP-4 --primary
     mmsg dispatch focusmon,DP-4
   '';
-  # clichat as a tall narrow window: sizes <= 1 are fractions of the monitor; no offsets means centered.
-  # A smaller font than the 12pt default, so the chat keeps its layout in the narrow window.
   wayland.windowManager.mango.settings = {
+    # translucent and blurred windows flicker on the AW3225QF at 240 Hz (NVIDIA)
+    focused_opacity = 1.0;
+    unfocused_opacity = 1.0;
+    blur = 0;
+    blur_layer = 0;
+    # clichat as a tall narrow window: sizes <= 1 are fractions of the monitor; no offsets means centered.
+    # A smaller font than the 12pt default, so the chat keeps its layout in the narrow window.
     window_rule = [ "is_named_scratchpad:1,width:0.14,height:0.46,title:clichat-scratch" ];
     bind = [
       "SUPER+SHIFT,s,toggle_named_scratchpad,none,clichat-scratch,ghostty --title=clichat-scratch --font-size=10 -e ${config.home.homeDirectory}/dev/clichat/clichat"
