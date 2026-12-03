@@ -13,12 +13,7 @@
       unfocused = 1;
       bar = 1;
     };
-    monitors = {
-      DP-4 = {
-        wallpaper = "wide";
-        mode = "fit";
-      };
-      DP-6.wallpaper = "wide";
-    };
+    # DP-4, the AW3225QF, takes the theme's main (horizontal) wallpaper; DP-6 is the rotated 27GN950.
+    monitors.DP-6.wallpaper = "vertical";
   };
 }

@@ -3,7 +3,7 @@
 # A theme file is a function of { wallpapers } (the catalog in themes/wallpapers.nix) returning:
 #   scheme     tinted-theming scheme name (github.com/tinted-theming/schemes), or base00..base0F hex
 #   polarity   "dark" or "light"
-#   wallpaper  wallpapers.<name>, or named roles { main = wallpapers.shiri2; wide = wallpapers.glass; }
+#   wallpaper  wallpapers.<name>, or named roles { main = wallpapers.shiri2; vertical = wallpapers.shiri; }
 #              that hosts assign to outputs with var.monitors
 #              (stylix and unassigned outputs use main)
 #   colors     optional base16 slot overrides on top of the scheme
@@ -19,6 +19,7 @@
 #              require(module).load(), or :colorscheme <colorscheme> when that is set
 # Modules read the selected theme as config.lib.theme, next to config.lib.stylix.colors, and
 # every theme, with its base16 colors as `palette`, as config.lib.themes.<name> (NixOS only).
+# Every theme has a dark/light partner in themes/pairs.nix, for the bar's toggle (home/themeToggle.nix).
 {
   config,
   lib,

@@ -30,6 +30,31 @@ let
         background: channel: toString (builtins.floor (background * (1 - amount) + channel * amount + 0.5));
     in
     "rgb(${lib.concatStringsSep "," (lib.zipListsWith blend (channels colors.base00) saturated)})";
+  # ANSI mode takes the terminal's (stylix's) colors. Highlights get the theme's accents instead,
+  # since limited-palette themes keep ANSI blue, magenta and cyan gray, and diffs its green and red.
+  # dark-ansi even for light themes: stylix's ANSI black and white are the theme's background and
+  # foreground, which is what dark-ansi assumes; light-ansi paints prompts on "white", the foreground.
+  theme = pkgs.writeText "claude-code-stylix-theme.json" (
+    builtins.toJSON {
+      name = "Stylix";
+      base = "dark-ansi";
+      overrides = {
+        suggestion = "#${colors.base0B}";
+        permission = "#${colors.base0B}";
+        remember = "#${colors.base0B}";
+        ide = "#${colors.base0B}";
+        planMode = "#${colors.base0A}";
+        autoAccept = "#${colors.base0A}";
+        bashBorder = "#${colors.base0A}";
+        diffAdded = tint 0.1 added;
+        diffRemoved = tint 0.1 removed;
+        diffAddedDimmed = tint 0.05 added;
+        diffRemovedDimmed = tint 0.05 removed;
+        diffAddedWord = tint 0.2 added;
+        diffRemovedWord = tint 0.2 removed;
+      };
+    }
+  );
   # Keys and tokens Claude never needs to read (sops age key, decrypted secrets, API keys).
   secretDirectories = [
     "~/.ssh"
@@ -45,29 +70,17 @@ in
 {
   imports = [ ./claudeCodeBase.nix ];
 
-  # ANSI mode takes the terminal's (stylix's) colors. Highlights get the theme's accents instead,
-  # since limited-palette themes keep ANSI blue, magenta and cyan gray, and diffs its green and red.
-  # dark-ansi even for light themes: stylix's ANSI black and white are the theme's background and
-  # foreground, which is what dark-ansi assumes; light-ansi paints prompts on "white", the foreground.
-  home.file.".claude/themes/stylix.json".text = builtins.toJSON {
-    name = "Stylix";
-    base = "dark-ansi";
-    overrides = {
-      suggestion = "#${colors.base0B}";
-      permission = "#${colors.base0B}";
-      remember = "#${colors.base0B}";
-      ide = "#${colors.base0B}";
-      planMode = "#${colors.base0A}";
-      autoAccept = "#${colors.base0A}";
-      bashBorder = "#${colors.base0A}";
-      diffAdded = tint 0.1 added;
-      diffRemoved = tint 0.1 removed;
-      diffAddedDimmed = tint 0.05 added;
-      diffRemovedDimmed = tint 0.05 removed;
-      diffAddedWord = tint 0.2 added;
-      diffRemovedWord = tint 0.2 removed;
-    };
-  };
+  # Claude Code reloads a theme file edited in place, but not a symlink home-manager re-points, so the
+  # theme is copied into a plain file: `rb` and the theme toggle (home/themeToggle.nix) then apply live.
+  home.activation.claudeCodeTheme = lib.hm.dag.entryAfter [ "linkGeneration" ] ''
+    target=${config.home.homeDirectory}/.claude/themes/stylix.json
+    if [[ ! -v DRY_RUN ]] && ! ${lib.getExe' pkgs.diffutils "cmp"} -s ${theme} "$target"; then
+      mkdir -p "$(dirname "$target")"
+      # The symlink earlier generations linked there.
+      if [[ -L $target ]]; then rm "$target"; fi
+      cat ${theme} > "$target"
+    fi
+  '';
 
   programs.claude-code = {
     enable = true;

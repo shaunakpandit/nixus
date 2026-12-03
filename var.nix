@@ -41,9 +41,14 @@ in
       type = types.listOf types.str;
       readOnly = true;
       default = map (lib.removeSuffix ".nix") (
-        lib.filter (file: lib.hasSuffix ".nix" file && file != "wallpapers.nix") (
-          builtins.attrNames (builtins.readDir ./themes)
-        )
+        lib.filter (
+          file:
+          lib.hasSuffix ".nix" file
+          && !lib.elem file [
+            "wallpapers.nix"
+            "pairs.nix"
+          ]
+        ) (builtins.attrNames (builtins.readDir ./themes))
       );
       description = "Every theme file's name; read, don't set.";
     };

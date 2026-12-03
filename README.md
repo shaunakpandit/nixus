@@ -141,7 +141,7 @@ A host imports one system profile and one home profile; each profile imports the
 - **system/profiles/server.nix**: base plus fail2ban, tailscale (subnet router), Docker/OCI with weekly image refresh and the NVIDIA container toolkit, terminfo for SSH, compose2nix.
 - **system/profiles/work.nix**: desktop plus Docker, a tailscale client, and Intune.
 - **home/profiles/base.nix**: zsh/shell, tmux, Neovim with LSPs and formatters, dev tools, CLI utilities, `mytools`. Kept portable for future macOS hosts.
-- **home/profiles/desktop.nix**: mango config, Ghostty, LibreWolf, mangobar, Fuzzel, feh, Sioyek, EasyEffects, IPTVnator, idle/suspend, cliamp, newsboat, Claude Code.
+- **home/profiles/desktop.nix**: mango config, Ghostty, LibreWolf, mangobar, the dark/light theme toggle, Fuzzel, feh, Sioyek, EasyEffects, IPTVnator, idle/suspend, cliamp, newsboat, Claude Code.
 - **home/profiles/work.nix**: desktop plus Discord and `home/work/` (dev tools, Thunderbird, Teams, SharePoint mount, Beekeeper Studio).
 
 ## Optional features
@@ -197,6 +197,8 @@ To add a container: create `containers/<name>.nix` (`virtualisation.oci-containe
 Stylix (`system/stylix.nix`) sets colors, fonts and the cursor for everything; home modules read `config.lib.stylix.colors` instead of hardcoding hex. The palette and wallpaper come from a theme, one file in `themes/`, and a host picks one with `var.theme = "techbase";` in its `variables.nix` (default `black-metal-immortal`), and a font with `var.font = "iosevka";` (the choices are listed in `var.nix`, default `zed-mono`). A theme names a [tinted-theming scheme](https://github.com/tinted-theming/schemes) or declares its own base16 colors, plus a wallpaper (`wallpapers.dome`, named in the catalog `themes/wallpapers.nix`, which pins each file in the wallpapers repo by hash) or a set of named ones (`{ main = wallpapers.shiri2; wide = wallpapers.glass; }`) that a host assigns to outputs with `var.monitors`, and optionally a terminal cursor, terminal color overrides, and a Neovim colorscheme plugin to use in place of stylix's base16 one. The fields are documented at the top of `system/stylix.nix`; modules that style what stylix can't reach read the theme as `config.lib.theme`.
 
 `themes/derive.py` derives a new theme's colors from black-metal-immortal's structure: a negative on a light background (`lightmetal-immortal`), immortal's grays moved onto another theme's neutrals (`techbase-slim`), or immortal with new accents (`darkmetal-proton`). Add a `show(...)` call at its bottom, run `python3 themes/derive.py`, and paste the printed `scheme` and Neovim `colors` blocks into the new theme file.
+
+Every theme has a dark/light partner in `themes/pairs.nix` (a desktop host's evaluation fails otherwise). The mangobar button from `home/themeToggle.nix` swaps to the partner live: the partner is a home-manager specialisation built alongside the host's generation, and the button activates one or the other. `rb` and reboots return to `var.theme`; set that for a lasting change. Running Neovim and LibreWolf keep their old colors until restarted.
 
 ## Neovim
 

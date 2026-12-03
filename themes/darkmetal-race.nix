@@ -12,8 +12,8 @@
   };
   polarity = "dark";
   wallpaper = {
-    main = wallpapers.glass;
-    wide = wallpapers.glass;
+    main = wallpapers.darkgray-dark-horizontal;
+    vertical = wallpapers.darkgray-dark-vertical;
   };
   ghostty = {
     cursor-color = "D40000";

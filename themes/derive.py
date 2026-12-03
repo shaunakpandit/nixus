@@ -8,6 +8,7 @@ Rerunning reproduces the colors of every theme listed at the bottom.
   slim    immortal's grays moved onto another theme's neutrals, plus its accents (*-slim)
   swap    immortal with only its accents replaced (darkmetal-*)
   recolor proton-style accents built on another brand color, in perceptual (OKLCH) terms (darkmetal-*)
+  negate_perceptual  negate in OKLCH lightness, for saturated brand accents (lightmetal-hacker, -race)
 """
 
 import colorsys
@@ -74,6 +75,12 @@ def slim(neutrals, accents):
         {slot: regray(color, neutrals) for slot, color in IMMORTAL_BASE16.items()},
         {key: regray(color, neutrals) for key, color in IMMORTAL_NVIM.items()},
     )
+
+
+def negate_perceptual(hex_color, background):
+    """negate_color in OKLCH: a saturated mid-dark brand would come out glaring under HSL negation."""
+    perceptual_lightness, chroma, hue = oklch(hex_color)
+    return hex_of_oklch(oklch(background)[0] * (1 - perceptual_lightness), chroma, hue)
 
 
 def negate(background, colors=(IMMORTAL_BASE16, IMMORTAL_NVIM)):
@@ -204,4 +211,14 @@ for name, brand in [("darkmetal-hacker", "009473"), ("darkmetal-race", "D40000")
         name,
         swap(recolor(brand)),
         extra={"cursor": brand},
+    )
+# Brand accents flip in perceptual lightness; everything else matches the other lightmetals.
+for name, brand in [("lightmetal-hacker", "009473"), ("lightmetal-race", "D40000")]:
+    show(
+        name,
+        swap(
+            {key: negate_perceptual(color, "D4D4D4") for key, color in recolor(brand).items()},
+            *negate("D4D4D4"),
+        ),
+        extra={"cursor": negate_perceptual(brand, "D4D4D4"), "selection": negate_color("333333", "D4D4D4")},
     )

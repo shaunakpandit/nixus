@@ -11,8 +11,8 @@
   };
   polarity = "dark";
   wallpaper = {
-    main = wallpapers.glass;
-    wide = wallpapers.glass;
+    main = wallpapers.darkorchid-dark-horizontal;
+    vertical = wallpapers.darkorchid-dark-vertical;
   };
   # Cursor: Proton's brand purple, the icon gradient's first stop (favicon.svg above).
   ghostty = {
