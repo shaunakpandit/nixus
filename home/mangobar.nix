@@ -74,7 +74,13 @@ in
 
     # Caffeine: while running, swayidle's screen-off and suspend never fire (home/idleSuspend.nix).
     systemd.user.services.caffeine = {
-      Unit.Description = "Hold a Wayland idle inhibitor";
+      # Bound to the session: after a compositor restart wlinhibit spins on a dead connection
+      # while the bar still shows it active.
+      Unit = {
+        Description = "Hold a Wayland idle inhibitor";
+        PartOf = [ config.wayland.systemd.target ];
+        After = [ config.wayland.systemd.target ];
+      };
       Service.ExecStart = lib.getExe' pkgs.wlinhibit "wlinhibit";
     };
 
