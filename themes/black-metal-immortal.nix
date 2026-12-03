@@ -5,8 +5,8 @@
   scheme = "black-metal-immortal";
   polarity = "dark";
   wallpaper = {
-    main = wallpapers.shiri2;
-    wide = wallpapers.glass;
+    main = wallpapers.cadetblue-dark-horizontal;
+    vertical = wallpapers.cadetblue-dark-vertical;
   };
   # Cursor: pink from https://brand.hackernoon.com/visual-assets/color-palettes
   ghostty = {

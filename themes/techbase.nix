@@ -21,7 +21,10 @@
     base0F = "B09884"; # operator
   };
   polarity = "dark";
-  wallpaper = wallpapers.dome;
+  wallpaper = {
+    main = wallpapers.darkslateblue-dark-horizontal;
+    vertical = wallpapers.darkslateblue-dark-vertical;
+  };
   # Cursor: pink from https://brand.hackernoon.com/visual-assets/color-palettes
   ghostty = {
     cursor-color = "5DCD9A"; # cursor

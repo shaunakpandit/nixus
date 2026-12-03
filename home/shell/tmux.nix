@@ -9,6 +9,10 @@ let
   background = color "base00";
 in
 {
+  # A running server rereads it, so `rb` and the theme toggle apply without restarting tmux.
+  xdg.configFile."tmux/tmux.conf".onChange =
+    "${lib.getExe config.programs.tmux.package} source-file ${config.xdg.configHome}/tmux/tmux.conf 2> /dev/null || true";
+
   programs.tmux = {
     enable = true;
     # Match tmux's built-in defaults where home-manager writes its own.

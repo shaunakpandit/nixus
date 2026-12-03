@@ -1,6 +1,7 @@
 {
   lib,
   config,
+  pkgs,
   ...
 }:
 let
@@ -30,6 +31,12 @@ in
     }
     // theme.ghostty;
   };
+
+  # Open windows reread their config on SIGUSR2, so `rb` and the theme toggle apply without a restart.
+  # nixpkgs wraps the binary, so the process is named .ghostty-wrapped, cut to 15 characters.
+  xdg.configFile = lib.genAttrs [ "ghostty/config" "ghostty/themes/stylix" ] (_: {
+    onChange = "${lib.getExe' pkgs.procps "pkill"} -USR2 -x 'ghostty|\\.ghostty-wrappe' || true";
+  });
 
   stylix.targets.ghostty = {
     enable = true;

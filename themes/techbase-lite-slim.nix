@@ -23,7 +23,10 @@
     base0F = "5D5E76";
   };
   polarity = "light";
-  wallpaper = wallpapers.roof;
+  wallpaper = {
+    main = wallpapers.darkslateblue-light-horizontal;
+    vertical = wallpapers.darkslateblue-light-vertical;
+  };
   # Cursor: same as techbase-lite (see themes/techbase-lite.nix).
   ghostty = {
     cursor-color = "7799BB";

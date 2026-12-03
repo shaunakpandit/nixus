@@ -23,7 +23,10 @@
     base0F = "50546D";
   };
   polarity = "dark";
-  wallpaper = wallpapers.dome;
+  wallpaper = {
+    main = wallpapers.darkslateblue-dark-horizontal;
+    vertical = wallpapers.darkslateblue-dark-vertical;
+  };
   # Cursor: https://github.com/mcauley-penney/techbase.nvim/blob/d5a512548fe37d3c7624ab1d5f7df7326ff6965b/lua/techbase/palettes/techbase.lua#L21
   ghostty = {
     cursor-color = "5DCD9A"; # cursor

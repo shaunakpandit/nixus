@@ -22,7 +22,10 @@
     base0F = "C7A31A"; # operator
   };
   polarity = "light";
-  wallpaper = wallpapers.roof;
+  wallpaper = {
+    main = wallpapers.darkslateblue-light-horizontal;
+    vertical = wallpapers.darkslateblue-light-vertical;
+  };
   # Cursor: pink from https://brand.hackernoon.com/visual-assets/color-palettes
   # HackerNoon green 00ED8A / 000000, immortal 7799BB / 000000, techbase 5DCD9A / 191D23, techbase-lite FF0000 / D4D4D4.
   ghostty = {

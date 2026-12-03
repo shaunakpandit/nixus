@@ -258,7 +258,9 @@ in
 
         # for stylix to work
         "toolkit.legacyUserProfileCustomizations.stylesheets" = true;
-        "layout.css.prefers-color-scheme.content-override" = 0;
+        # Ask sites for the theme's polarity: 0 dark, 1 light. Read at startup, like stylix's colors here.
+        "layout.css.prefers-color-scheme.content-override" =
+          if config.lib.theme.polarity == "dark" then 0 else 1;
 
         # Extensions are pinned by flake.lock and updated with
         # `nix flake update`, so enable them without a prompt and don't let

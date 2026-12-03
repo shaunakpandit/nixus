@@ -16,8 +16,8 @@ let
   state = "\${XDG_STATE_HOME:-$HOME/.local/state}";
   hm = osConfig.home-manager;
 
-  toggle = pkgs.writeShellApplication {
-    name = "theme-toggle";
+  run = pkgs.writeShellApplication {
+    name = "theme-toggle-run";
     runtimeInputs = [
       pkgs.systemd
       osConfig.nix.package
@@ -40,11 +40,17 @@ let
           hm.backupFileExtension != null
         ) "HOME_MANAGER_BACKUP_EXT=${hm.backupFileExtension} "
       }"$target/activate" --driver-version ${if hm.enableLegacyProfileManagement then "0" else "1"}
-      # Activation restarts the bar, dunst and the wallpaper; these two only reread their config.
+      # Activation restarts the bar, dunst and the wallpaper, and Ghostty and tmux reload on their
+      # files' onChange; mango only rereads its config when told.
       mmsg dispatch reload_config
-      systemctl --user reload app-com.mitchellh.ghostty.service || true
     '';
   };
+
+  # Activation restarts mangobar, which kills everything in its cgroup, the clicked toggle included,
+  # so the toggle runs as its own unit; the fixed name also refuses a second click mid-activation.
+  toggle = pkgs.writeShellScriptBin "theme-toggle" ''
+    exec ${lib.getExe' pkgs.systemd "systemd-run"} --user --collect --quiet --unit=theme-toggle ${lib.getExe run}
+  '';
 in
 {
   assertions = [

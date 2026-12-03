@@ -24,7 +24,10 @@
     base0F = "9B9B9B";
   };
   polarity = "light";
-  wallpaper = wallpapers.shiri2;
+  wallpaper = {
+    main = wallpapers.darkgray-light-horizontal;
+    vertical = wallpapers.darkgray-light-vertical;
+  };
   opacity = {
     focused = 0.80;
     unfocused = 0.75;
