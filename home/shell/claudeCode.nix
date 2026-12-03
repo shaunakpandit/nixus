@@ -30,6 +30,17 @@ let
         background: channel: toString (builtins.floor (background * (1 - amount) + channel * amount + 0.5));
     in
     "rgb(${lib.concatStringsSep "," (lib.zipListsWith blend (channels colors.base00) saturated)})";
+  # Keys and tokens Claude never needs to read (sops age key, decrypted secrets, API keys).
+  secretDirectories = [
+    "~/.ssh"
+    "~/.gnupg"
+    "~/.config/sops"
+    "~/.config/openrouter"
+    "~/.config/rclone"
+    "~/.config/gh"
+    "~/.local/share/keyrings"
+    "/run/secrets"
+  ];
 in
 {
   imports = [ ./claudeCodeBase.nix ];
@@ -137,7 +148,8 @@ in
           "mcp__plugin_hm_fff"
 
           # Evaluate, build, format, and inspect. Any shell command not listed
-          # here prompts for approval.
+          # here prompts for approval. nix-instantiate prompts: its --eval is
+          # impure by default, so it can read any file.
           "Bash(nix flake check:*)"
           "Bash(nix flake show:*)"
           "Bash(nix flake metadata:*)"
@@ -153,7 +165,6 @@ in
           "Bash(nix store diff-closures:*)"
           "Bash(nix store prefetch-file:*)"
           "Bash(nix-prefetch-url:*)"
-          "Bash(nix-instantiate:*)"
           "Bash(nixos-option:*)"
           "Bash(nixfmt:*)"
           "Bash(nixpkgs-fmt:*)"
@@ -238,6 +249,28 @@ in
           "Bash(nix-shell:*)"
           "Bash(nix develop:*)"
 
+          # nix runs unsandboxed (excludedCommands), so block the flags that
+          # turn an allowed eval or build into running commands
+          # (builtins.exec), reading any file (--impure), or copying files
+          # outside the flake into the world-readable store (-f, path:).
+          # shortcut: a blacklist over nix's flag surface; on Linux nix can't
+          # reach its daemon from inside the sandbox without opening every socket.
+          "Bash(nix *--option*)"
+          "Bash(nix *allow-unsafe*)"
+          "Bash(nix *--impure*)"
+          "Bash(nix *pure-eval*)"
+          "Bash(nix *--file*)"
+          "Bash(nix * -f *)"
+          "Bash(nix *path:*)"
+          "Bash(nix *../*)"
+          "Bash(nix * ~*)"
+          "Bash(nix *$HOME*)"
+          "Bash(nix */home/*)"
+          "Bash(nix */run/*)"
+          "Bash(nix */etc/*)"
+          "Bash(nix */root*)"
+          "Bash(nix */var/*)"
+
           # Activation and lock bumps are the user's job. Activation can't work
           # in the container anyway (no root, systemd, or system profile).
           "Bash(nixos-rebuild:*)"
@@ -300,13 +333,21 @@ in
           "Bash(mtp-emptyfolders:*)"
 
           "Bash(sudo:*)"
-        ];
+        ]
+        # Read rules spell absolute paths with `//` (a single `/` is project-relative).
+        ++ map (
+          directory: "Read(${lib.optionalString (lib.hasPrefix "/" directory) "/"}${directory}/**)"
+        ) secretDirectories;
       };
 
       sandbox = {
         enabled = true;
         autoAllowBashIfSandboxed = false;
         allowUnsandboxedCommands = false;
+        # The Read deny rules above only cover the Read tool and a few known
+        # commands; this blocks every sandboxed process. git push and gh pr
+        # run unsandboxed, so they keep their keys.
+        filesystem.denyRead = secretDirectories;
         # The sandbox blocks the nix-daemon socket and writes to ~/.cache/nix,
         # so nix can't evaluate or build inside it. Builds still run in nix's
         # own sandbox, and only the subcommands allowed above can run.
