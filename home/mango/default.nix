@@ -230,7 +230,19 @@ in
     };
 
     autostart_sh = ''
-      swaybg -i ${config.stylix.image} -m fill ${
+      wl-paste --type text --watch cliphist store &
+    '';
+  };
+
+  # A service, not autostart, so activation restarts it when the wallpaper changes (home/themeToggle.nix).
+  systemd.user.services.swaybg = {
+    Unit = {
+      Description = "Wallpaper";
+      PartOf = [ config.wayland.systemd.target ];
+      After = [ config.wayland.systemd.target ];
+    };
+    Service = {
+      ExecStart = "${lib.getExe pkgs.swaybg} -i ${config.stylix.image} -m fill ${
         lib.concatStrings (
           lib.mapAttrsToList (
             output: monitor:
@@ -239,8 +251,9 @@ in
             } -m ${monitor.mode} "
           ) config.var.monitors
         )
-      }&
-      wl-paste --type text --watch cliphist store &
-    '';
+      }";
+      Restart = "on-failure";
+    };
+    Install.WantedBy = [ config.wayland.systemd.target ];
   };
 }

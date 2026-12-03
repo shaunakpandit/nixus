@@ -6,6 +6,7 @@
     ../ghostty.nix
     ../librewolf.nix
     ../mangobar.nix
+    ../themeToggle.nix
     ../fuzzel.nix
     ../dunst.nix
     ../capture.nix

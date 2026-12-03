@@ -19,6 +19,7 @@
 #              require(module).load(), or :colorscheme <colorscheme> when that is set
 # Modules read the selected theme as config.lib.theme, next to config.lib.stylix.colors, and
 # every theme, with its base16 colors as `palette`, as config.lib.themes.<name> (NixOS only).
+# Every theme has a dark/light partner in themes/pairs.nix, for the bar's toggle (home/themeToggle.nix).
 {
   config,
   lib,
