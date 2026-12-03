@@ -76,9 +76,10 @@ in
   };
 
   mangobar.settings = {
-    modules-right = [ "custom/theme" ];
+    # After nightlight (default priority), before mangobar.nix's mkAfter block.
+    modules-right = lib.mkOrder 1200 [ "custom/theme" ];
     "custom/theme" = {
-      exec = "echo ${if config.lib.theme.polarity == "dark" then "🖤" else "🤍"}";
+      exec = "echo ${if config.lib.theme.polarity == "dark" then "🌃" else "🏙️"}";
       interval = "once";
       on-click = lib.getExe toggle;
     };
