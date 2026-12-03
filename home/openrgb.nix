@@ -1,24 +1,32 @@
-# Paints the NZXT B650E's fan channels (system/openrgb.nix) the theme's highlight, base0B. A home
-# unit, so the theme toggle's specialisation (home/themeToggle.nix) carries its own color and
-# activation restarts it.
+# Paints the NZXT B650E's fan channels and the GPU (system/openrgb.nix) the highlight, base0B, of
+# the dark theme in var.theme's pair (themes/pairs.nix), so the bar's theme toggle leaves it alone.
 {
   config,
+  osConfig,
   lib,
   pkgs,
   ...
 }:
 let
-  channels = map (channel: lib.toInt config.lib.stylix.colors."base0B-rgb-${channel}") [
+  pairs = import ../themes/pairs.nix;
+  dark = lib.findFirst (
+    theme: theme == config.var.theme || pairs.${theme} == config.var.theme
+  ) config.var.theme (lib.attrNames pairs);
+  channels = map (channel: lib.toInt osConfig.lib.themes.${dark}.palette."base0B-rgb-${channel}") [
     "r"
     "g"
     "b"
   ];
-  brightest = lib.foldl' lib.max 1 channels;
-  # Scaled to full brightness: light themes' highlights are dark (lightmetal-proton's 140350), and
-  # LEDs show a dark color as dim, not dark.
-  color = lib.concatMapStrings (
-    value: lib.fixedWidthString 2 "0" (lib.toHexString (value * 255 / brightest))
-  ) channels;
+  lowest = lib.foldl' lib.min 255 channels;
+  spread = lib.foldl' lib.max 0 channels - lowest;
+  # The hue at full saturation and brightness: LEDs wash out pastels and show dark colors as dim.
+  color =
+    if spread == 0 then
+      "FFFFFF"
+    else
+      lib.concatMapStrings (
+        value: lib.fixedWidthString 2 "0" (lib.toHexString ((value - lowest) * 255 / spread))
+      ) channels;
 
   # Through the server, not the openrgb CLI: the CLI drops to its own device scan when the server
   # handshake is slow, and there a resize never sticks. Fails until the server is up and has found
@@ -27,7 +35,9 @@ let
     pkgs.writers.writePython3 "openrgb-color" { libraries = [ pkgs.python3Packages.openrgb-python ]; }
       ''
         from openrgb import OpenRGBClient
-        from openrgb.utils import RGBColor
+        from openrgb.utils import DeviceType, RGBColor
+
+        color = RGBColor.fromHEX("${color}")
 
 
         def board(client):
@@ -41,12 +51,15 @@ let
         client.update()
         device = board(client)
         device.set_mode("direct")
-        device.set_color(RGBColor.fromHEX("${color}"))
+        device.set_color(color)
+        for gpu in (d for d in client.devices if d.type == DeviceType.GPU):
+            gpu.set_mode("static")
+            gpu.set_color(color)
       '';
 in
 {
   systemd.user.services.openrgb-color = {
-    Unit.Description = "Set the fan lighting to the theme's highlight";
+    Unit.Description = "Set the fan and GPU lighting to the theme's highlight";
     Service = {
       Type = "oneshot";
       RemainAfterExit = true;
