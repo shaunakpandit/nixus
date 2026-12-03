@@ -16,6 +16,7 @@
     ../../system/gaming/performance.nix
     ../../system/gaming/starcitizen.nix
     ../../system/protondrive.nix
+    ../../system/openrgb.nix
   ];
 
   # what CachyOS installs on Zen 4: ThinLTO and -march=znver4.
