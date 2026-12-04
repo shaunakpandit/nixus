@@ -91,6 +91,7 @@ in
       type = types.enum [
         "suspend"
         "suspend-then-hibernate"
+        "hibernate"
       ];
       default = "suspend";
     };
