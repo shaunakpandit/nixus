@@ -18,7 +18,12 @@ in
   programs.rclone = {
     enable = true;
     remotes.protondrive = {
-      config.type = "protondrive";
+      config = {
+        type = "protondrive";
+        # A failed upload leaves a draft on Proton, and every later upload of that file fails with
+        # "a draft exist" and retries forever from the VFS cache.
+        replace_existing_draft = true;
+      };
       secrets.username = secret "protondrive_username";
       mounts."" = {
         enable = true;
