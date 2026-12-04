@@ -24,6 +24,22 @@ let
       ${script}
       touch $out
     '';
+  # Adds one mango binding to d4080 and reports whether the home/mango/default.nix assertion whose
+  # message contains `marker` rejects it.
+  mangoAssertionFires =
+    kind: binding: marker:
+    lib.any
+      (
+        assertion:
+        !assertion.assertion
+        && lib.hasInfix "home/mango/default.nix" assertion.message
+        && lib.hasInfix marker assertion.message
+      )
+      (hosts.d4080.extendModules {
+        modules = [
+          { home-manager.users.void.wayland.windowManager.mango.settings.${kind} = [ binding ]; }
+        ];
+      }).config.assertions;
 in
 {
   format = check "format" [ pkgs.nixfmt-rs ] "nixfmt --check $(find . -name '*.nix')";
@@ -90,19 +106,18 @@ in
   # The d4080 power cycle: a press binding for `systemctl suspend` repeated while held, the repeat
   # fired again on resume, and the second suspend mid-wake hung the NVIDIA display. Put it back
   # and require home/mango/default.nix's assertion to fire.
+  # bindn doesn't repeat, so only the sleep rule can fire here.
   mango-sleep-on-release =
-    assert lib.assertMsg (lib.any
-      (assertion: !assertion.assertion && lib.hasInfix "home/mango/default.nix" assertion.message)
-      (hosts.d4080.extendModules {
-        modules = [
-          {
-            home-manager.users.void.wayland.windowManager.mango.settings.bind = [
-              "SUPER+ALT,h,spawn,systemctl suspend"
-            ];
-          }
-        ];
-      }).config.assertions
+    assert lib.assertMsg (mangoAssertionFires "bindn" "SUPER+ALT,h,spawn,systemctl suspend"
+      "bindr"
     ) "home/mango/default.nix no longer catches a sleep command on a press binding.";
+    pkgs.emptyFile;
+
+  # Key repeat (200ms, then 70/s): a held SUPER+q closed window after window.
+  mango-bindings-no-repeat =
+    assert lib.assertMsg (mangoAssertionFires "bind" "SUPER,q,killclient,"
+      "repeat while held"
+    ) "home/mango/default.nix no longer catches a non-repeatable action on a repeating binding.";
     pkgs.emptyFile;
 
   # The caffeine hangs on t14: stock wlinhibit spins at 100% CPU once its compositor exits, and its

@@ -29,7 +29,7 @@
     # clichat as a tall narrow window: sizes <= 1 are fractions of the monitor; no offsets means centered.
     # A smaller font than the 12pt default, so the chat keeps its layout in the narrow window.
     window_rule = [ "is_named_scratchpad:1,width:0.16,height:0.47,title:clichat-scratch" ];
-    bind = [
+    bindn = [
       "SUPER+SHIFT,s,toggle_named_scratchpad,none,clichat-scratch,ghostty --title=clichat-scratch --font-size=10 -e ${config.home.homeDirectory}/dev/clichat/clichat"
     ];
   };

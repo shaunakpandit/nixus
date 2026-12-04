@@ -51,7 +51,8 @@ in
 {
   home.packages = [ capture ];
 
-  wayland.windowManager.mango.settings.bind = [
+  # Once per press: a held key would start a recording per repeat.
+  wayland.windowManager.mango.settings.bindn = [
     "NONE,Print,spawn,capture screen"
     "CTRL,Print,spawn,capture record-screen"
     "CTRL+SHIFT,4,spawn,capture region"
