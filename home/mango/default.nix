@@ -24,6 +24,36 @@ in
 {
   imports = [ inputs.mangowm.hmModules.mango ];
 
+  # Mango repeats a held press binding (repeat_delay) and the repeat survives suspend, so a press
+  # binding that sleeps fires again the moment the machine wakes. On d4080 the second suspend,
+  # mid-resume, hung the NVIDIA display until a power cycle.
+  assertions =
+    let
+      inherit (config.wayland.windowManager.mango) settings;
+      pressBindings = lib.filter (
+        name: lib.hasPrefix "bind" name && !lib.hasInfix "r" (lib.removePrefix "bind" name)
+      ) (lib.attrNames settings);
+      sleeps =
+        entry:
+        builtins.match ".*systemctl (suspend|hibernate|hybrid-sleep|poweroff|reboot).*" entry != null;
+      # Allowlist, so a new binding doesn't repeat unless someone decides it should.
+      repeatable =
+        entry:
+        builtins.match "[^,]*,[^,]*,((focusdir|focusmon|resizewin|exchange_client|scroller_stack)(,.*)?|spawn,(brightnessctl s|wpctl set-volume) .*)" entry
+        != null;
+      repeating = lib.filter (entry: !repeatable entry) (lib.toList (settings.bind or [ ]));
+    in
+    [
+      {
+        assertion = !lib.any (name: lib.any sleeps (lib.toList settings.${name})) pressBindings;
+        message = "home/mango/default.nix: a binding that suspends, hibernates or powers off must be a release binding (bindr), or key repeat fires it again on resume.";
+      }
+      {
+        assertion = repeating == [ ];
+        message = "home/mango/default.nix: these repeat while held (a held SUPER+q closes window after window); move them to bindn, or add the action to `repeatable` if repeating is the point: ${lib.concatStringsSep "; " repeating}";
+      }
+    ];
+
   home.packages = with pkgs; [
   ];
 
@@ -43,10 +73,41 @@ in
     ];
 
     settings = {
+      # Held keys repeat after repeat_delay (200ms at 70/s), so only actions meant to repeat go here:
+      # moving focus or windows, resizing, volume and brightness. See assertions.
       bind = [
+        "SUPER+CTRL,h,scroller_stack,left"
+        "SUPER+CTRL,j,scroller_stack,down"
+        "SUPER+CTRL,k,scroller_stack,up"
+        "SUPER+CTRL,l,scroller_stack,right"
+        "SUPER,h,focusdir,left"
+        "SUPER,j,focusdir,down"
+        "SUPER,k,focusdir,up"
+        "SUPER,l,focusdir,right"
+        "SHIFT+CTRL,h,focusmon,left"
+        "SHIFT+CTRL,l,focusmon,right"
+
+        "SUPER+SHIFT,h,exchange_client,left"
+        "SUPER+SHIFT,j,exchange_client,down"
+        "SUPER+SHIFT,k,exchange_client,up"
+        "SUPER+SHIFT,l,exchange_client,right"
+
+        "SUPER,left,resizewin,-10,0"
+        "SUPER,right,resizewin,10,0"
+
+        "NONE,XF86MonBrightnessUp,spawn,brightnessctl s +2%"
+        "SHIFT,XF86MonBrightnessUp,spawn,brightnessctl s 100%"
+        "NONE,XF86MonBrightnessDown,spawn,brightnessctl s 2%-"
+        "SHIFT,XF86MonBrightnessDown,spawn,brightnessctl s 1%"
+        "SHIFT,F4,spawn,wpctl set-volume @DEFAULT_SINK@ 5%+"
+        "SHIFT,F3,spawn,wpctl set-volume @DEFAULT_SINK@ 5%-"
+        "NONE,XF86AudioRaiseVolume,spawn,wpctl set-volume @DEFAULT_SINK@ 5%+"
+        "NONE,XF86AudioLowerVolume,spawn,wpctl set-volume @DEFAULT_SINK@ 5%-"
+      ];
+      # Once per press: a held SUPER+q would close a window per repeat, SUPER+Return open a terminal per repeat.
+      bindn = [
         "SUPER,r,reload_config"
         "SUPER,q,killclient,"
-        "SUPER+ALT,h,spawn,systemctl suspend"
         "SUPER,F1,spawn,wlr-randr --off"
         "SUPER,F2,spawn,wlr-randr --on"
         "SUPER,o,togglejump"
@@ -71,17 +132,6 @@ in
         "SUPER+SHIFT,b,spawn,librewolf --private-window"
         "SUPER+SHIFT,m,spawn,ghostty -e btop"
 
-        "SUPER+CTRL,h,scroller_stack,left"
-        "SUPER+CTRL,j,scroller_stack,down"
-        "SUPER+CTRL,k,scroller_stack,up"
-        "SUPER+CTRL,l,scroller_stack,right"
-        "SUPER,h,focusdir,left"
-        "SUPER,j,focusdir,down"
-        "SUPER,k,focusdir,up"
-        "SUPER,l,focusdir,right"
-        "SHIFT+CTRL,h,focusmon,left"
-        "SHIFT+CTRL,l,focusmon,right"
-
         "SUPER,1,view,1"
         "SUPER,2,view,2"
         "SUPER,3,view,3"
@@ -97,22 +147,6 @@ in
         "SUPER+SHIFT,4,tagsilent,4"
         "SUPER+SHIFT,5,tagsilent,5"
 
-        "SUPER+SHIFT,h,exchange_client,left"
-        "SUPER+SHIFT,j,exchange_client,down"
-        "SUPER+SHIFT,k,exchange_client,up"
-        "SUPER+SHIFT,l,exchange_client,right"
-
-        "SUPER,left,resizewin,-10,0"
-        "SUPER,right,resizewin,10,0"
-
-        "NONE,XF86MonBrightnessUp,spawn,brightnessctl s +2%"
-        "SHIFT,XF86MonBrightnessUp,spawn,brightnessctl s 100%"
-        "NONE,XF86MonBrightnessDown,spawn,brightnessctl s 2%-"
-        "SHIFT,XF86MonBrightnessDown,spawn,brightnessctl s 1%"
-        "SHIFT,F4,spawn,wpctl set-volume @DEFAULT_SINK@ 5%+"
-        "SHIFT,F3,spawn,wpctl set-volume @DEFAULT_SINK@ 5%-"
-        "NONE,XF86AudioRaiseVolume,spawn,wpctl set-volume @DEFAULT_SINK@ 5%+"
-        "NONE,XF86AudioLowerVolume,spawn,wpctl set-volume @DEFAULT_SINK@ 5%-"
         "NONE,XF86AudioMute,spawn,wpctl set-mute @DEFAULT_SINK@ toggle"
         "SHIFT,XF86AudioMute,spawn,wpctl set-mute @DEFAULT_SOURCE@ toggle"
         "SUPER+SHIFT,p,spawn,playerctl play-pause"
@@ -123,6 +157,9 @@ in
         "SUPER,p,toggle_named_scratchpad,none,cliamp-scratch,ghostty --title=cliamp-scratch -e cliamp"
         "SUPER,n,toggle_named_scratchpad,none,notes-scratch,ghostty --title=notes-scratch -e sh -lc 'tmux new-session -A -s notes -c \"$HOME/notes\" nvim'"
       ];
+      # On release, so key repeat can't queue a second sleep for the moment it wakes (see assertions).
+      # Same verb as idle sleep, so a manual sleep on d4080 still hibernates after HibernateDelaySec.
+      bindr = [ "SUPER+ALT,h,spawn,systemctl ${config.var.idleSleep}" ];
       mousebind = [
         "SUPER,btn_left,moveresize,curmove"
         "SUPER,btn_right,moveresize,curresize"
@@ -246,7 +283,7 @@ in
         lib.concatStrings (
           lib.mapAttrsToList (
             output: monitor:
-            "-o ${output} -i ${
+            "-o ${lib.escapeShellArg output} -i ${
               config.lib.theme.wallpaper.${monitor.wallpaper} or config.lib.theme.wallpaper.main
             } -m ${monitor.mode} "
           ) config.var.monitors

@@ -86,16 +86,18 @@ in
       type = types.bool;
       default = true;
     };
-    # systemctl verb for idle sleep; suspend-then-hibernate waits Sleep.HibernateDelaySec before hibernating.
+    # systemctl verb for idle sleep and the sleep keybind; suspend-then-hibernate waits Sleep.HibernateDelaySec before hibernating.
     idleSleep = mkOption {
       type = types.enum [
         "suspend"
         "suspend-then-hibernate"
+        "hibernate"
       ];
       default = "suspend";
     };
-    # Wallpaper per output name: a role from the theme's wallpaper set (main if the theme lacks it)
-    # and a swaybg scaling mode. Unlisted outputs show main, filled.
+    # Wallpaper per output: a role from the theme's wallpaper set (main if the theme lacks it) and a
+    # swaybg scaling mode. Unlisted outputs show main, filled. Key external monitors by swaybg's
+    # "make model serial" (in its log); connector names like DP-4 change between boots on NVIDIA.
     monitors = mkOption {
       type = types.attrsOf (
         types.submodule {

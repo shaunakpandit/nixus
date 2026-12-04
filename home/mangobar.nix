@@ -162,8 +162,16 @@ in
         interval = 60;
       };
 
+      # Desktops (d4080) have no ACPI thermal zone; fall back to the CPU's own sensor.
       "custom/temperature" = {
-        exec = "${pkgs.writeShellScript "bar-temperature" "echo $(( $(< /sys/class/thermal/thermal_zone0/temp) / 1000 ))°C"}";
+        exec = "${pkgs.writeShellScript "bar-temperature" ''
+          sensor=/sys/class/thermal/thermal_zone0/temp
+          for hwmon in /sys/class/hwmon/hwmon*; do
+            [ -e "$sensor" ] && break
+            case $(< "$hwmon/name") in k10temp | coretemp) sensor=$hwmon/temp1_input ;; esac
+          done
+          echo $(( $(< "$sensor") / 1000 ))°C
+        ''}";
         interval = 5;
       };
     };

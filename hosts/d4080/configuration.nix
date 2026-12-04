@@ -23,7 +23,7 @@
   # The kernel is cached but the nvidia module for it builds locally
   boot.kernelPackages = pkgs.cachyosKernels.linuxPackages-cachyos-latest-lto-zen4;
 
-  # Idle suspend (home/idleSuspend.nix) hibernates after this long asleep.
+  # How long suspend-then-hibernate stays suspended; unused while var.idleSleep is "hibernate".
   systemd.sleep.settings.Sleep.HibernateDelaySec = "15min";
 
   # Wake-on-LAN so `ssh d4080` can wake it (home/shell/shell.nix). Waking from hibernate also needs
