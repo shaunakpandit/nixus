@@ -4,7 +4,7 @@
 # `nix store prefetch-file <raw.githubusercontent.com url>`. Bumping rev keeps the other hashes valid.
 { fetchurl }:
 let
-  rev = "f3c85a4a56bd3c4547a928a42b13490f3046fc85";
+  rev = "d96d0627b0c1bb712a542a1fbec89d085325b0b3";
   fetch =
     path: hash:
     fetchurl {
@@ -13,26 +13,30 @@ let
     };
 in
 {
-  cadetblue-dark-horizontal = fetch "Desktop/cadetblue_dark_horizontal.png" "sha256-Ngw3si/X/tn65hvAZrdEDjMHsYQvRMweMBbXLHEgNxY=";
-  cadetblue-dark-vertical = fetch "Desktop/cadetblue_dark_vertical.png" "sha256-AvVBD0TJNazKPyzeN+8XhkE08IAT2J0jndoAjksB0EE=";
-  cadetblue-light-horizontal = fetch "Desktop/cadetblue_light_horizontal.png" "sha256-zgo/CcIPLSqd8qnBHD8oSa8eSI1O8vfXNykSBdK7LpU=";
-  cadetblue-light-vertical = fetch "Desktop/cadetblue_light_vertical.png" "sha256-SAHV8k4tL3PnWyBfvpYsE3L2Ard28L+2cdUEwZE1QKE=";
-  darkgray-dark-horizontal = fetch "Desktop/darkgray_dark_horizontal.png" "sha256-7Igr7MriHZq9p78ZR6oaT2Wi0ZQMN8LjGZLJOZM7YPM=";
-  darkgray-dark-vertical = fetch "Desktop/darkgray_dark_vertical.png" "sha256-j6/jFQVgvbBLndpgThRuozZ86dPGSEF+AUgpAPrznQ4=";
-  darkgray-light-horizontal = fetch "Desktop/darkgray_light_horizontal.png" "sha256-sQJ1SR+9mYcegxS/2KAoIFapNs+fh08zzgX18ygYTVE=";
-  darkgray-light-vertical = fetch "Desktop/darkgray_light_vertical.png" "sha256-w57tp1GdZw98cpVnbRdyXaYe1YYHAZecM5rc+xUqE8w=";
-  darkorchid-dark-horizontal = fetch "Desktop/darkorchid_dark_horizontal.png" "sha256-rE4Dn3yVdg2/QxI5s6eHd77mr+sGNh4jPOdbv4L7um4=";
-  darkorchid-dark-vertical = fetch "Desktop/darkorchid_dark_vertical.png" "sha256-LdePnugReY9d3Qt4/3imeXaXdqvKfE0RhorwmwrWiVo=";
-  darkorchid-light-horizontal = fetch "Desktop/darkorchid_light_horizontal.png" "sha256-GV0rC1K1vLBv1DWiDKEG3jbfLI+Uzbqbz06uNZQuoNw=";
-  darkorchid-light-vertical = fetch "Desktop/darkorchid_light_vertical.png" "sha256-X5XJsW6D9ycT+pMUutHzntLpmFHlbObXnYQYOwbQaF4=";
-  darksalmon-dark-horizontal = fetch "Desktop/darksalmon_dark_horizontal.png" "sha256-Gghdf7R68kNhZ0OCtsYXrMomBMjMln5vy7KA+BjFvk0=";
-  darksalmon-dark-vertical = fetch "Desktop/darksalmon_dark_vertical.png" "sha256-5egqCNN3oY87OxGjiwgt/sxVCyXqKAXadfUY7snkwGQ=";
-  darksalmon-light-horizontal = fetch "Desktop/darksalmon_light_horizontal.png" "sha256-ocu8ihakyXwpi2pZYDFl/EW15U5euI6W8qOfIUjkZZ8=";
-  darksalmon-light-vertical = fetch "Desktop/darksalmon_light_vertical.png" "sha256-ErckY1SaUizHz0OkbGqZ7JUcPQI4/ZPe8fRAlg7hptA=";
-  darkslateblue-dark-horizontal = fetch "Desktop/darkslateblue_dark_horizontal.png" "sha256-UpNCdZdzfOALB9jjRhkI3OmmYK8XbstgZvq5tdPibX0=";
-  darkslateblue-dark-vertical = fetch "Desktop/darkslateblue_dark_vertical.png" "sha256-UUxMEevJ34V/0+VoWIbM/NYgJMz8nBStGvrL1hgRWpM=";
-  darkslateblue-light-horizontal = fetch "Desktop/darkslateblue_light_horizontal.png" "sha256-LqnePWB9IfVZJ/ubdqlhezVnsXOl4JrGK3eOE1gwbcs=";
-  darkslateblue-light-vertical = fetch "Desktop/darkslateblue_light_vertical.png" "sha256-0t94nwClckfJuAimwSGPVqg29JobqBIrSd73VtScDS4=";
+  cadetblue-dark-horizontal = fetch "Desktop/cadetblue_dark_horizontal.png" "sha256-vQsLUzvyFW7W12fhYwyua9uyvxh1EWTGbBBdHe85jFE=";
+  cadetblue-dark-vertical = fetch "Desktop/cadetblue_dark_vertical.png" "sha256-UC0m3Vk+WeHWn+iBK+Srv+F5IIACJi7kaMfIXNKTOvY=";
+  cadetblue-light-horizontal = fetch "Desktop/cadetblue_light_horizontal.png" "sha256-4q8g4235D3IA9Jlw1Se0q8XczHw+OQ2ahpyNGNZZlEE=";
+  cadetblue-light-vertical = fetch "Desktop/cadetblue_light_vertical.png" "sha256-XkmkS2jj9gw+lKhn3ZzWQA+ZAsGFhBbBnya/NnCe8VE=";
+  darkgray-dark-horizontal = fetch "Desktop/darkgray_dark_horizontal.png" "sha256-2AVzG5srLdh9UM9Y1821b204II9E++C88pdJ4B8wG04=";
+  darkgray-dark-vertical = fetch "Desktop/darkgray_dark_vertical.png" "sha256-/cvL0x7+MdbS9zzUBYj14cKvKwz1NwVR+0bf7C2hErY=";
+  darkgray-light-horizontal = fetch "Desktop/darkgray_light_horizontal.png" "sha256-ynLCQMQ69t/5v2gbISSKGxyx4gizSdMiawnudVway8g=";
+  darkgray-light-vertical = fetch "Desktop/darkgray_light_vertical.png" "sha256-QYeCXJnQZYb7N2RmullWFiW7pi2bpnziMAh3Tclzc8A=";
+  darkorchid-dark-horizontal = fetch "Desktop/darkorchid_dark_horizontal.png" "sha256-JAhe+4u74HEJXNhjRrKJhOFZOi7LLUGqZqNAn71J38c=";
+  darkorchid-dark-vertical = fetch "Desktop/darkorchid_dark_vertical.png" "sha256-ZAT2in8KqIiagvg6RchzzRd3RunW/u8PYBfQTzhtIqU=";
+  darkorchid-light-horizontal = fetch "Desktop/darkorchid_light_horizontal.png" "sha256-yMFx2iQbzrDXLPJVHHrvMRbRvxYouUkEbUsVSuMAWJ8=";
+  darkorchid-light-vertical = fetch "Desktop/darkorchid_light_vertical.png" "sha256-V6AO7lfau7osImuqvU7pjdBS/T/aJ8aczsEw9EQa/ck=";
+  darksalmon-dark-horizontal = fetch "Desktop/darksalmon_dark_horizontal.png" "sha256-Karra3EI1AtAIqwxz7Q16YeKxLZgBi7mlxLML1FEPkE=";
+  darksalmon-dark-vertical = fetch "Desktop/darksalmon_dark_vertical.png" "sha256-MojnT5I0+S8B7J6kX+yodukdvFTjoYTr8Fg73kpVDgY=";
+  darksalmon-light-horizontal = fetch "Desktop/darksalmon_light_horizontal.png" "sha256-ML9ZSKo1ONmyO1rtcq/LamGNzQ/HjQm5iPhfnFMwwxg=";
+  darksalmon-light-vertical = fetch "Desktop/darksalmon_light_vertical.png" "sha256-U5jXOBnVKOjYg4vlrFf6FSR4zkTG00u74AsYu5VATBM=";
+  darkslateblue-dark-horizontal = fetch "Desktop/darkslateblue_dark_horizontal.png" "sha256-GxZ0d/zbc0sGscNRdIeJ6DGmHZ09gpJo9DbNHfsNoZY=";
+  darkslateblue-dark-vertical = fetch "Desktop/darkslateblue_dark_vertical.png" "sha256-efaJIWSiafIL/DVawzhfxmfYyIPYUSg9iPk8+fnlW6g=";
+  darkslateblue-light-horizontal = fetch "Desktop/darkslateblue_light_horizontal.png" "sha256-LxhjirtRGNgDQmUdvjLrhDJGU3Y/Z37f2qgQFxWZ23Q=";
+  darkslateblue-light-vertical = fetch "Desktop/darkslateblue_light_vertical.png" "sha256-HooyFVtQXnzfgVeaqlCltIwxNmoFJ0atZPmGYY2/Uu4=";
+  goldenrod-dark-horizontal = fetch "Desktop/goldenrod_dark_horizontal.png" "sha256-X/SMrGotoL6mPMo038i5i6jGerWYJPCKbkK6CZcCmo4=";
+  goldenrod-dark-vertical = fetch "Desktop/goldenrod_dark_vertical.png" "sha256-u7MbSe2q3MiRUws/KquCyxcuME+QvInowTZH89p2i2M=";
+  goldenrod-light-horizontal = fetch "Desktop/goldenrod_light_horizontal.png" "sha256-OB2vxpiy44JzHOvD/ETfr5A54AGUuHIddyrnG4ouTFs=";
+  goldenrod-light-vertical = fetch "Desktop/goldenrod_light_vertical.png" "sha256-HUl+d06wW+KRhqmxd1WSi3govfrE1M2cmhKdHQHyEj4=";
   dome = fetch "Desktop/dome.jpeg" "sha256-oadvg41KUm3QHDHwYdiB7tcqLmDpNoBejuEhEd2qc0g=";
   glass = fetch "Desktop/glass.jpeg" "sha256-l48GwOEiRBIeE82mhjFFjD5m0EFzcPZ4sgYUkB/WMvY=";
   roof = fetch "Desktop/roof.jpeg" "sha256-Iqb8shFlSiZU/RZNEjV/9nTXvLvMMZx7pCW2gciVuNU=";
