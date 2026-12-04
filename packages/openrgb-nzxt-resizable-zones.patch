@@ -1,0 +1,38 @@
+--- a/Controllers/NZXTHue2Controller/RGBController_NZXTHue2.cpp
++++ b/Controllers/NZXTHue2Controller/RGBController_NZXTHue2.cpp
+@@ -273,9 +273,22 @@
+     unsigned short pid = controller->GetPID();
+ 
+     /*-------------------------------------------------*\
++    | Zones are created once; a resize reruns this to   |
++    | rebuild only the LEDs and segments                |
++    \*-------------------------------------------------*/
++    bool first_run = zones.empty();
++
++    leds.clear();
++
++    for(zone& existing_zone : zones)
++    {
++        existing_zone.segments.clear();
++    }
++
++    /*-------------------------------------------------*\
+     | Set up zones                                      |
+     \*-------------------------------------------------*/
+-    for(unsigned int zone_idx = 0; zone_idx < controller->GetNumRGBChannels(); zone_idx++)
++    for(unsigned int zone_idx = 0; first_run && zone_idx < controller->GetNumRGBChannels(); zone_idx++)
+     {
+         zone* new_zone = new zone;
+ 
+@@ -311,6 +324,11 @@
+         new_zone->leds_min      = 0;
+         new_zone->leds_max      = 40;
+         new_zone->leds_count    = controller->channel_leds[zone_idx];
++        /*---------------------------------------------*\
++        | Non-NZXT ARGB devices report no LEDs, so the  |
++        | count must be settable by hand                |
++        \*---------------------------------------------*/
++        new_zone->flags         = ZONE_FLAG_MANUALLY_CONFIGURABLE_SIZE;
+ 
+         zones.push_back(*new_zone);
+     }
