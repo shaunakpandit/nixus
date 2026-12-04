@@ -283,7 +283,7 @@ in
         lib.concatStrings (
           lib.mapAttrsToList (
             output: monitor:
-            "-o ${output} -i ${
+            "-o ${lib.escapeShellArg output} -i ${
               config.lib.theme.wallpaper.${monitor.wallpaper} or config.lib.theme.wallpaper.main
             } -m ${monitor.mode} "
           ) config.var.monitors

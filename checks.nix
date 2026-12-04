@@ -55,6 +55,12 @@ in
       fail "Hardcoded LAN address: use config.var.homelab.<name> from homelab.nix."
     fi
 
+    # d4080's DP-4/DP-6 became DP-1/DP-3 after a reboot and the vertical wallpaper landed on nothing.
+    # Laptop panels (eDP-1) are stable and don't match.
+    if grep -rnE '\b(DP|HDMI-A|DVI-D)-[0-9]+\b' . | grep -v '^[^:]*:[0-9]*: *#'; then
+      fail "Connector name: NVIDIA renumbers ports between boots. Match the monitor by model: mango model:, mmsg focusmon,model:, swaybg's 'make model serial' in var.monitors."
+    fi
+
     cd ${src}
     if grep -rnIE 'PRIVATE KEY-{5}|sk-(ant|or)-[A-Za-z0-9_-]{20,}' .; then
       fail "Secret in the repo: everything here lands world-readable in /nix/store."

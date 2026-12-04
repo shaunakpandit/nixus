@@ -17,7 +17,8 @@
       unfocused = 1;
       bar = 1;
     };
-    # DP-4, the AW3225QF, takes the theme's main (horizontal) wallpaper; DP-6 is the rotated 27GN950.
-    monitors.DP-6.wallpaper = "vertical";
+    # The rotated 27GN950 takes the vertical wallpaper; the AW3225QF gets main. Keyed by swaybg's
+    # "make model serial": NVIDIA renumbers the DP ports between boots.
+    monitors."LG Electronics 27GN950 010NTQDFT620".wallpaper = "vertical";
   };
 }

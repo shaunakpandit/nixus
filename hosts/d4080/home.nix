@@ -17,13 +17,14 @@
     ../../home/nightlight.nix
   ];
 
-  # The AW3225QF (DP-4) is the main monitor. Wayland has no primary output, so: dunst pins to it,
-  # mango focuses it at login so new windows open there, and XWayland marks it RandR primary,
-  # which Wine/Proton and X11 games use. Xwayland stays up for the session (xwayland_persistence).
-  services.dunst.settings.global.monitor = "DP-4";
+  # The AW3225QF is the main monitor. Wayland has no primary output, so mango focuses it at login
+  # (new windows and notifications open there) and XWayland marks it RandR primary, which
+  # Wine/Proton and X11 games use. Xwayland stays up for the session (xwayland_persistence).
+  # NVIDIA renumbers the DP ports between boots, so match the model and look the port up at login.
+  services.dunst.settings.global.follow = "keyboard";
   wayland.windowManager.mango.autostart_sh = ''
-    ${lib.getExe pkgs.xrandr} --output DP-4 --primary
-    mmsg dispatch focusmon,DP-4
+    ${lib.getExe pkgs.xrandr} --primary --output "$(${lib.getExe pkgs.wlr-randr} --json | ${lib.getExe pkgs.jq} -r '.[] | select(.model == "AW3225QF") | .name')"
+    mmsg dispatch focusmon,model:AW3225QF
   '';
   wayland.windowManager.mango.settings = {
     # clichat as a tall narrow window: sizes <= 1 are fractions of the monitor; no offsets means centered.

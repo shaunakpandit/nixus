@@ -21,6 +21,7 @@ Prefer enforcement over prose: when a mistake happens twice, turn it into a chec
 | No anti-patterns or dead code (`_name` for positional args, `# deadnix: skip` for kept alternatives) | `checks.statix`, `checks.deadnix`, edit hook |
 | No hardcoded LAN IPs; use `config.var.homelab.<name>` | `checks.repo-rules` |
 | No private keys or API keys in the repo | `checks.repo-rules` (patterns only; stay careful) |
+| Monitors matched by model, never connector name (`DP-4` renumbers between boots on NVIDIA) | `checks.repo-rules` |
 | A host directory holds only its four files | `checks.repo-rules` |
 | A host running pihole has a DNS fallback outside itself | assertion in `containers/pihole.nix`, `checks.pihole-dns-fallback` |
 | rclone password fields (Proton Drive's password, OTP seed) are written with `--obscure`, not through `programs.rclone` secrets | assertion in `home/protondrive.nix`, `checks.protondrive-obscured-secrets` |
