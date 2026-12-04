@@ -87,6 +87,66 @@ in
     ) "home/protondrive.nix no longer catches password fields passed through programs.rclone secrets.";
     pkgs.emptyFile;
 
+  # The d4080 power cycle: a press binding for `systemctl suspend` repeated while held, the repeat
+  # fired again on resume, and the second suspend mid-wake hung the NVIDIA display. Put it back
+  # and require home/mango/default.nix's assertion to fire.
+  mango-sleep-on-release =
+    assert lib.assertMsg (lib.any
+      (assertion: !assertion.assertion && lib.hasInfix "home/mango/default.nix" assertion.message)
+      (hosts.d4080.extendModules {
+        modules = [
+          {
+            home-manager.users.void.wayland.windowManager.mango.settings.bind = [
+              "SUPER+ALT,h,spawn,systemctl suspend"
+            ];
+          }
+        ];
+      }).config.assertions
+    ) "home/mango/default.nix no longer catches a sleep command on a press binding.";
+    pkgs.emptyFile;
+
+  # The caffeine hangs on t14: stock wlinhibit spins at 100% CPU once its compositor exits, and its
+  # SIGTERM handler calls into libwayland. Against a headless sway (mango needs a GPU), the patched
+  # build from system/mango.nix must exit both ways, and stock must still fail, so the test can't
+  # pass vacuously and says when upstream makes the patch obsolete.
+  wlinhibit-exits =
+    pkgs.runCommand "wlinhibit-exits" { nativeBuildInputs = [ pkgs.sway-unwrapped ]; }
+      ''
+        export XDG_RUNTIME_DIR=$TMPDIR HOME=$TMPDIR WLR_BACKENDS=headless WLR_RENDERER=pixman WLR_LIBINPUT_NO_DEVICES=1
+        # Appends the inhibitor's fate to $result: "exited" within 5 seconds, or "hung" if it had to be
+        # killed. No $(...) anywhere: a subshell can't `wait` for its parent's children.
+        fate() {
+          (sleep 5; kill -9 "$inhibitor" 2>/dev/null) &
+          status=0
+          wait "$inhibitor" || status=$?
+          if [ "$status" -eq 137 ]; then result="$result hung"; else result="$result exited"; fi
+        }
+        start() {
+          rm -f "$XDG_RUNTIME_DIR"/wayland-*
+          sway -c /dev/null &
+          compositor=$!
+          for _ in $(seq 100); do [ -S "$XDG_RUNTIME_DIR/wayland-1" ] && break; sleep 0.1; done
+          WAYLAND_DISPLAY=wayland-1 "$1" &
+          inhibitor=$!
+          sleep 1
+          kill -0 "$inhibitor" || { echo "$1 didn't start against sway" >&2; exit 1; }
+        }
+        # Sets $result to "<after compositor exits> <after SIGTERM>".
+        run() {
+          result=""
+          start "$1"; kill "$compositor"; wait "$compositor" || true; fate
+          start "$1"; kill -TERM "$inhibitor"; fate; kill "$compositor"; wait "$compositor" || true
+        }
+
+        run ${lib.getExe' hosts.t14.pkgs.wlinhibit "wlinhibit"}
+        patched=$result
+        run ${lib.getExe' pkgs.wlinhibit "wlinhibit"}
+        stock=$result
+        [ "$patched" = " exited exited" ] || { echo "patched wlinhibit: $patched (compositor exit, SIGTERM); see packages/wlinhibit-exit-on-disconnect.patch" >&2; exit 1; }
+        [ "$stock" != " exited exited" ] || { echo "stock wlinhibit now exits on its own: drop packages/wlinhibit-exit-on-disconnect.patch" >&2; exit 1; }
+        touch $out
+      '';
+
   # The glance outage: containers reach each other through the host's address, and that traffic
   # goes through the NixOS firewall even though LAN traffic to the same ports doesn't. On every host,
   # each published container port must be open.

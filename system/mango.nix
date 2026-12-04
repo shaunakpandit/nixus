@@ -10,6 +10,16 @@
     });
   };
 
+  # Caffeine (home/mangobar.nix) and home/joystickIdleInhibit.nix hold idle off with wlinhibit;
+  # upstream spins forever once mango goes away and can hang on SIGTERM. checks.wlinhibit-exits.
+  nixpkgs.overlays = [
+    (_final: prev: {
+      wlinhibit = prev.wlinhibit.overrideAttrs (old: {
+        patches = (old.patches or [ ]) ++ [ ../packages/wlinhibit-exit-on-disconnect.patch ];
+      });
+    })
+  ];
+
   xdg.terminal-exec = {
     enable = true;
     settings = {

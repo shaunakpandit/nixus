@@ -86,7 +86,7 @@ in
       type = types.bool;
       default = true;
     };
-    # systemctl verb for idle sleep; suspend-then-hibernate waits Sleep.HibernateDelaySec before hibernating.
+    # systemctl verb for idle sleep and the sleep keybind; suspend-then-hibernate waits Sleep.HibernateDelaySec before hibernating.
     idleSleep = mkOption {
       type = types.enum [
         "suspend"

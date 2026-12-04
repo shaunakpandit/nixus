@@ -1,0 +1,24 @@
+Exit when the compositor goes away instead of spinning, and let SIGTERM use its default action.
+
+Upstream ignores wl_display_dispatch's -1, so after the compositor exits it loops at 100% CPU
+forever. Its SIGTERM handler calls into libwayland and exit(), neither async-signal-safe: a
+signal landing while libwayland holds its lock can hang the process. Without the handler the
+kernel closes the socket and the compositor destroys the inhibitor with the client.
+
+--- a/wlinhibit.c
++++ b/wlinhibit.c
+@@ -80,12 +80,8 @@
+     idle_inhibitor = zwp_idle_inhibit_manager_v1_create_inhibitor(
+         idle_inhibit_manager, surface);
+
+-    signal(SIGINT, shutdown);
+-    signal(SIGTERM, shutdown);
+-
+-    while (1) {
+-        wl_display_dispatch(display);
++    while (wl_display_dispatch(display) != -1) {
+     }
+
+-    shutdown(0);
++    return 1;
+ }

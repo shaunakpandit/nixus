@@ -24,6 +24,26 @@ in
 {
   imports = [ inputs.mangowm.hmModules.mango ];
 
+  # Mango repeats a held press binding (repeat_delay) and the repeat survives suspend, so a press
+  # binding that sleeps fires again the moment the machine wakes. On d4080 the second suspend,
+  # mid-resume, hung the NVIDIA display until a power cycle.
+  assertions =
+    let
+      inherit (config.wayland.windowManager.mango) settings;
+      pressBindings = lib.filter (
+        name: lib.hasPrefix "bind" name && !lib.hasInfix "r" (lib.removePrefix "bind" name)
+      ) (lib.attrNames settings);
+      sleeps =
+        entry:
+        builtins.match ".*systemctl (suspend|hibernate|hybrid-sleep|poweroff|reboot).*" entry != null;
+    in
+    [
+      {
+        assertion = !lib.any (name: lib.any sleeps (lib.toList settings.${name})) pressBindings;
+        message = "home/mango/default.nix: a binding that suspends, hibernates or powers off must be a release binding (bindr), or key repeat fires it again on resume.";
+      }
+    ];
+
   home.packages = with pkgs; [
   ];
 
@@ -46,7 +66,6 @@ in
       bind = [
         "SUPER,r,reload_config"
         "SUPER,q,killclient,"
-        "SUPER+ALT,h,spawn,systemctl suspend"
         "SUPER,F1,spawn,wlr-randr --off"
         "SUPER,F2,spawn,wlr-randr --on"
         "SUPER,o,togglejump"
@@ -123,6 +142,9 @@ in
         "SUPER,p,toggle_named_scratchpad,none,cliamp-scratch,ghostty --title=cliamp-scratch -e cliamp"
         "SUPER,n,toggle_named_scratchpad,none,notes-scratch,ghostty --title=notes-scratch -e sh -lc 'tmux new-session -A -s notes -c \"$HOME/notes\" nvim'"
       ];
+      # On release, so key repeat can't queue a second sleep for the moment it wakes (see assertions).
+      # Same verb as idle sleep, so a manual sleep on d4080 still hibernates after HibernateDelaySec.
+      bindr = [ "SUPER+ALT,h,spawn,systemctl ${config.var.idleSleep}" ];
       mousebind = [
         "SUPER,btn_left,moveresize,curmove"
         "SUPER,btn_right,moveresize,curresize"
