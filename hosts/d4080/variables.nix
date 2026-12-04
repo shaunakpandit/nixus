@@ -3,7 +3,7 @@
   var = {
     hostname = "d4080";
     username = "void";
-    theme = "darkmetal-proton";
+    theme = "darkmetal-race";
     font = "lilex";
     idleScreenOff = false;
     # BIOS 1.12 (2022-11) offers no S3: suspend is s2idle without firmware support, the path where
