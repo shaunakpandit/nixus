@@ -68,9 +68,11 @@ in
     };
 
     # The upstream service only restarts on config.jsonc changes.
-    systemd.user.services.mangobar.Unit.X-Restart-Triggers = [
-      config.xdg.configFile."mangobar/style.css".source
-    ];
+    systemd.user.services.mangobar = {
+      Unit.X-Restart-Triggers = [ config.xdg.configFile."mangobar/style.css".source ];
+      # mangobar exits 15 on SIGTERM, so every switch and shutdown marked the unit failed.
+      Service.SuccessExitStatus = [ 15 ];
+    };
 
     # Caffeine: while running, swayidle's screen-off and suspend never fire (home/idleSuspend.nix).
     systemd.user.services.caffeine = {
