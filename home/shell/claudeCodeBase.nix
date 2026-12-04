@@ -49,6 +49,9 @@ in
       }
       + "/plugins/pstack";
 
+    # /system-audit: journal sweep → root cause → fix with a check that keeps it fixed.
+    skills.system-audit = ../../dots/claude/skills/system-audit;
+
     settings = {
       effortLevel = lib.mkDefault "high";
       # Claude Code ranks model defaults/experiments above effortLevel; the env var beats them.
