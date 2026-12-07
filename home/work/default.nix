@@ -1,16 +1,20 @@
+# Work tools. Teams, OneDrive (SharePoint) and Docker Desktop are casks in system/darwin/.
 { pkgs, ... }:
 {
-  imports = [
-    ./dev.nix
-    ./thunderbird.nix
-    ./sharepoint.nix
-    ./teams.nix
-  ];
+  imports = [ ./dev.nix ];
 
   home.packages = with pkgs; [
-    # MySQL GUI; enable its Vim keymap in settings
-    beekeeper-studio
+    _1password-cli
+    awscli2
+    caddy
+    powershell
   ];
 
-  programs.git.settings.user.email = "shaunak@thea.study";
+  programs.git = {
+    lfs.enable = true;
+    settings = {
+      user.email = "shaunak@thea.study";
+      push.autoSetupRemote = true;
+    };
+  };
 }

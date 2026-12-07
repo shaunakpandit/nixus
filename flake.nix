@@ -1,11 +1,15 @@
 {
-  description = "NixOS hosts: t14, d4080, thoth, rama, thea";
+  description = "NixOS hosts t14, d4080, thoth, rama; nix-darwin host thea";
 
   inputs = {
     nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
     nixos-hardware.url = "github:NixOS/nixos-hardware/master";
     home-manager = {
       url = "github:nix-community/home-manager";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
+    nix-darwin = {
+      url = "github:nix-darwin/nix-darwin/master";
       inputs.nixpkgs.follows = "nixpkgs";
     };
     mangowm = {
@@ -42,9 +46,27 @@
   };
 
   outputs =
-    { nixpkgs, home-manager, ... }@inputs:
+    {
+      nixpkgs,
+      home-manager,
+      nix-darwin,
+      ...
+    }@inputs:
     let
-      # A host is hosts/<name>/configuration.nix, plus hosts/<name>/home.nix for var.username.
+      # Home-manager for var.username from hosts/<name>/home.nix, the same on NixOS and nix-darwin.
+      homeManager =
+        name:
+        { config, ... }:
+        {
+          home-manager = {
+            useGlobalPkgs = true;
+            useUserPackages = true;
+            backupFileExtension = "backup";
+            extraSpecialArgs = { inherit inputs; };
+            users.${config.var.username}.imports = [ ./hosts/${name}/home.nix ];
+          };
+        };
+      # A host is hosts/<name>/configuration.nix plus hosts/<name>/home.nix.
       mkHost =
         name:
         nixpkgs.lib.nixosSystem {
@@ -53,30 +75,38 @@
           modules = [
             ./hosts/${name}/configuration.nix
             home-manager.nixosModules.home-manager
-            (
-              { config, ... }:
-              {
-                home-manager = {
-                  useGlobalPkgs = true;
-                  useUserPackages = true;
-                  backupFileExtension = "backup";
-                  extraSpecialArgs = { inherit inputs; };
-                  users.${config.var.username}.imports = [ ./hosts/${name}/home.nix ];
-                };
-              }
-            )
+            (homeManager name)
           ];
         };
+      # A Mac: the same layout, with nixpkgs.hostPlatform set by system/profiles/mac.nix.
+      mkMac =
+        name:
+        nix-darwin.lib.darwinSystem {
+          specialArgs = { inherit inputs; };
+          modules = [
+            ./hosts/${name}/configuration.nix
+            home-manager.darwinModules.home-manager
+            (homeManager name)
+          ];
+        };
+      # `nix flake check` runs these and evaluates every host (including each module's assertions).
+      checksFor =
+        pkgs:
+        import ./checks.nix {
+          inherit pkgs;
+          src = ./.;
+          hosts = inputs.self.nixosConfigurations;
+          macs = inputs.self.darwinConfigurations;
+        };
       pkgs = nixpkgs.legacyPackages.x86_64-linux;
+      macPkgs = nixpkgs.legacyPackages.aarch64-darwin;
     in
     {
-      # `nix flake check` runs these and evaluates every host (including each module's assertions).
-      checks.x86_64-linux = import ./checks.nix {
-        inherit pkgs;
-        src = ./.;
-        hosts = inputs.self.nixosConfigurations;
-      };
+      checks.x86_64-linux = checksFor pkgs;
+      # Runs headless sway, which only builds on Linux.
+      checks.aarch64-darwin = removeAttrs (checksFor macPkgs) [ "wlinhibit-exits" ];
       formatter.x86_64-linux = pkgs.nixfmt-rs;
+      formatter.aarch64-darwin = macPkgs.nixfmt-rs;
       ports = builtins.mapAttrs (
         _: (import ./ports.nix { inherit (nixpkgs) lib; }).report
       ) inputs.self.nixosConfigurations;
@@ -95,7 +125,8 @@
         d4080 = mkHost "d4080";
         thoth = mkHost "thoth";
         rama = mkHost "rama";
-        thea = mkHost "thea";
       };
+
+      darwinConfigurations.thea = mkMac "thea";
     };
 }

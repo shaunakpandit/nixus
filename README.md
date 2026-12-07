@@ -1,6 +1,6 @@
 # nixus
 
-A NixOS flake (nixos-unstable + home-manager) for my laptops, desktop and home servers. Everything is declarative: packages, dotfiles, services and containers all live here, and secrets are encrypted with sops-nix. The repo is expected at `~/dev/nixus`.
+A NixOS flake (nixos-unstable + home-manager, plus nix-darwin for the work Mac) for my laptops, desktop and home servers. Everything is declarative: packages, dotfiles, services and containers all live here, and secrets are encrypted with sops-nix. The repo is expected at `~/dev/nixus`.
 
 ## Hosts
 
@@ -8,7 +8,7 @@ A NixOS flake (nixos-unstable + home-manager) for my laptops, desktop and home s
 |---------|----------|-------------------------------|-------------------------------------------------------------------------|
 | `t14`   | `void`   | ThinkPad T14 AMD              | Laptop: mango WM, CachyOS kernel, gaming, sops, builds offloaded to thoth |
 | `d4080` | `void`   | Desktop, RTX 4080             | Desktop: mango WM, CachyOS kernel, gaming, Star Citizen                  |
-| `thea`  | `shaunak`| Work laptop                   | Desktop profile plus work tools (Teams, Thunderbird, SharePoint, Intune) |
+| `thea`  | `shaunakpandit` | Work MacBook Pro (nix-darwin) | AeroSpace, Teams, OneDrive/SharePoint, Docker, MySQL, PostgreSQL, Redis, PHP/Node/.NET |
 | `thoth` | `hugh`   | Headless server, legacy NVIDIA | Main homelab: Plex, Open WebUI, Grimmory, Crafty, Glance/Gatus, claudebox VM |
 | `rama`  | `icarus` | Dell Precision 5810           | Homelab DNS: Pi-hole, Unbound, Glance agent                              |
 
@@ -42,6 +42,19 @@ LAN addresses for all of them are in `homelab.nix`.
 - Import `system/profiles/desktop.nix` and `home/profiles/desktop.nix` (or the `work` pair for a work laptop).
 - Add optional features to the host's import lists: `system/gaming`, `system/cachyos.nix`, `system/nvidia.nix`, `system/laptop.nix`, `home/protondrive.nix`, …
 - Anything that needs a secret (Proton Drive, remote builder keys, API keys) needs sops on that machine first; see below.
+
+### macOS (nix-darwin)
+
+Macs import `system/profiles/mac.nix` and `home/profiles/mac.nix` and are listed under `darwinConfigurations` in `flake.nix` (`mkMac`). nixpkgs supplies every CLI tool; Homebrew (`system/darwin/homebrew.nix`) installs only the casks nixpkgs can't build, and every rebuild uninstalls any formula or cask not listed there.
+
+1. Install Nix with the [NixOS installer](https://github.com/NixOS/nix-installer) and Homebrew, then clone the repo to `~/dev/nixus`.
+2. Unlink dotfiles home-manager now owns (it backs up plain files as `*.backup`, but writes through symlinked directories): `~/.zshrc`, `~/.config/{aerospace,ghostty,nvim,starship.toml,tmux}`.
+3. First switch, which installs `darwin-rebuild` (it asks you to move `/etc/nix/nix.conf`, `/etc/zshrc` and `/etc/bashrc` aside to `*.before-nix-darwin` if they exist):
+   ```sh
+   sudo nix run nix-darwin/master#darwin-rebuild -- switch --flake ~/dev/nixus#<name>
+   ```
+   From then on, `rb` rebuilds.
+4. Grant AeroSpace Accessibility access, and join the tailnet with `sudo tailscale up`.
 
 ### Servers
 
@@ -122,8 +135,9 @@ var.nix              the typed config.var.* options every host sets in variables
 checks.nix           lints, repo rules and regression tests run by nix flake check
 ports.nix            what a host exposes and which file opened it (nix eval --raw .#ports.<host>)
 hosts/<host>/        picks one profile + extra features; machine-only values (variables.nix)
-system/profiles/     base, desktop, server, work  (NixOS)
-home/profiles/       base, desktop, work          (home-manager)
+system/profiles/     base, desktop, server (NixOS); mac (nix-darwin)
+home/profiles/       base, desktop, mac    (home-manager)
+system/darwin/       macOS-only features: Homebrew casks, launchd databases
 system/ home/        one feature per file; importing it turns it on
 containers/          OCI containers for the servers
 packages/            custom derivations
@@ -132,17 +146,17 @@ themes/              one theme per file: scheme, wallpaper, overrides
 secrets/             sops-encrypted secrets, one file per host
 ```
 
-A host imports one system profile and one home profile; each profile imports the one below it (`work` → `desktop` → `base`). Features that only some machines want are imported by those hosts directly.
+A host imports one system profile and one home profile; each profile imports the one below it (`desktop` → `base`, `mac` → `base` on the home side). Features that only some machines want are imported by those hosts directly.
 
 ## Profiles
 
 - **system/profiles/base.nix**: stylix theme, boot, locale, store optimisation and weekly GC, NetworkManager, printing, zsh, the user account, shared CLI packages.
 - **system/profiles/desktop.nix**: base plus pipewire audio, the mango Wayland compositor, QMK/peripheral udev rules, Helium browser policies, Dolphin, Plexamp.
 - **system/profiles/server.nix**: base plus fail2ban, tailscale (subnet router), Docker/OCI with weekly image refresh and the NVIDIA container toolkit, terminfo for SSH, compose2nix.
-- **system/profiles/work.nix**: desktop plus Docker, a tailscale client, and Intune.
-- **home/profiles/base.nix**: zsh/shell, tmux, Neovim with LSPs and formatters, dev tools, CLI utilities, `mytools`. Kept portable for future macOS hosts.
+- **system/profiles/mac.nix**: nix-darwin base: stylix, the shared CLI packages, Nix GC, declarative Homebrew, Zen, a tailscale client.
+- **home/profiles/base.nix**: zsh/shell, tmux, Neovim with LSPs and formatters, dev tools, CLI utilities, `mytools`. Kept portable for macOS hosts.
 - **home/profiles/desktop.nix**: mango config, Ghostty, LibreWolf, mangobar, the dark/light theme toggle, Fuzzel, feh, Sioyek, EasyEffects, IPTVnator, idle/suspend, cliamp, newsboat, Claude Code.
-- **home/profiles/work.nix**: desktop plus Discord and `home/work/` (dev tools, Thunderbird, Teams, SharePoint mount, Beekeeper Studio).
+- **home/profiles/mac.nix**: base plus AeroSpace, Ghostty, Claude Code.
 
 ## Optional features
 
@@ -153,14 +167,17 @@ A host imports one system profile and one home profile; each profile imports the
 | `system/gaming/performance.nix` | CachyOS sysctls, zram, ntsync | d4080 |
 | `system/gaming/starcitizen.nix` | RSI launcher via nix-citizen, input/cache tweaks | d4080 |
 | `system/nvidia.nix` / `nvidiaLegacy.nix` | NVIDIA drivers (current / Pascal-era) | d4080 / thoth, rama |
-| `system/laptop.nix` | Power management, backlight | t14, thea |
+| `system/laptop.nix` | Power management, backlight | t14 |
 | `system/sops.nix` | sops-nix, decrypts `secrets/<host>.yaml` | t14 |
 | `system/mtp.nix` | MTP device access | thoth |
 | `system/claudebox.nix` | microVMs where Claude runs isolated (internet + home DNS only), one per `claudebox.boxes.<name>`, sharing a CPU/RAM pool and optionally the GPU (virgl); setup steps in the file | thoth |
 | `home/protondrive.nix` | Mounts Proton Drive at `~/ProtonDrive` with rclone (needs sops secrets, below) | t14 |
 | `home/helium.nix`, `home/discord.nix`, `home/games/*` | Helium browser, Discord (Vencord), Prism Launcher, chess-tui | various |
 | `home/nightlight.nix`, `home/idleSuspend.nix`, `home/joystickIdleInhibit.nix` | Bar night-light toggle, idle suspend (battery-only on laptops), no blanking while a gamepad/HOTAS is in use | various |
-| `home/tradingview.nix`, `home/vnc.nix`, `home/dunst.nix` | TradingView, VNC client, notifications | t14, t14, t14 + thea |
+| `home/tradingview.nix`, `home/vnc.nix`, `home/dunst.nix` | TradingView, VNC client, notifications | t14 |
+| `home/work` | PHP 8.5 (redis), Node 24, TypeScript, .NET 10, 1Password/AWS CLIs, caddy, PowerShell, work git email | thea |
+| `system/darwin/microsoft365.nix`, `docker.nix` | Teams and OneDrive casks, Docker Desktop | thea |
+| `system/darwin/mysql.nix`, `postgresql.nix`, `redis.nix` | MySQL 8.4, PostgreSQL 16, Redis as launchd agents, localhost only, sockets in `/tmp` | thea |
 
 ### Proton Drive
 
@@ -207,7 +224,7 @@ Config is in `home/nvim/`, written in Nix with [nvf](https://github.com/NotAShel
 ## Commands
 
 ```sh
-rb                                        # switch the current host
+rb                                        # switch the current host (nixos-rebuild or darwin-rebuild)
 nixos-rebuild build --flake .#<host>      # build without activating
 nix flake check                           # evaluate every host
 nix flake update [input]                  # bump flake.lock

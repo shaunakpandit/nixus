@@ -23,6 +23,7 @@
 {
   config,
   lib,
+  options,
   pkgs,
   ...
 }:
@@ -80,13 +81,6 @@ in
       # Qt picks icons.dark only when this is "dark".
       inherit (theme) polarity;
       image = theme.wallpaper.main;
-      # Dolphin and other Qt/GTK apps have no icons without a theme.
-      icons = {
-        enable = true;
-        package = pkgs.papirus-icon-theme;
-        dark = "Papirus-Dark";
-        light = "Papirus-Light";
-      };
       fonts = {
         serif = config.var.font;
         sansSerif = config.var.font;
@@ -96,6 +90,16 @@ in
           package = pkgs.noto-fonts-color-emoji;
           name = "Noto Color Emoji";
         };
+      };
+    }
+    # macOS draws its own cursor and icons, so nix-darwin's stylix has neither option.
+    // lib.optionalAttrs (options.stylix ? cursor) {
+      # Dolphin and other Qt/GTK apps have no icons without a theme.
+      icons = {
+        enable = true;
+        package = pkgs.papirus-icon-theme;
+        dark = "Papirus-Dark";
+        light = "Papirus-Light";
       };
       cursor = {
         # see: https://github.com/ful1e5/Bibata_Cursor

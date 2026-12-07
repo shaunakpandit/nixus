@@ -5,6 +5,7 @@
   pkgs,
   src,
   hosts,
+  macs,
 }:
 let
   inherit (pkgs) lib;
@@ -46,6 +47,12 @@ in
   statix = check "statix" [ pkgs.statix ] "statix check .";
   # `_name` marks an argument kept for its position, like filterSource's `path: _type:`.
   deadnix = check "deadnix" [ pkgs.deadnix ] "deadnix --fail --no-underscore .";
+
+  # nix flake check evaluates nixosConfigurations itself but not darwinConfigurations. The .drv paths
+  # force every Mac's evaluation, assertions included, without building it.
+  macs-evaluate = pkgs.writeText "macs-evaluate" (
+    toString (lib.mapAttrsToList (_: mac: mac.system.drvPath) macs)
+  );
 
   repo-rules = check "repo-rules" [ ] ''
     fail() { echo "$1" >&2; exit 1; }

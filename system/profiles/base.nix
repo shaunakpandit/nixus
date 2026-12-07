@@ -14,6 +14,7 @@
     ../boot.nix
     ../locale.nix
     ../utils.nix
+    ../cli.nix
   ];
 
   networking.hostName = config.var.hostname;
@@ -43,24 +44,8 @@
   environment.pathsToLink = [ "/share/zsh" ];
 
   environment.systemPackages = with pkgs; [
-    fd
-    bc
     gcc
-    git-ignore
     # xdg-open, which lazygit uses to open PRs in a browser
     xdg-utils
-    curl
-    go
-    comma
-    lua
-    luarocks
-    cargo
-    bat
-    fzf
-    ripgrep
-    unzip
-    dig
-    tree-sitter
-    mysql84
   ];
 }
