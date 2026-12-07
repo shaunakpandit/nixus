@@ -23,6 +23,8 @@ let
   '';
 in
 {
+  homebrew.casks = [ "mysqlworkbench" ];
+
   # Read by every client, so `mysql -u root` finds the socket and port.
   environment.etc."my.cnf".source = myCnf;
 

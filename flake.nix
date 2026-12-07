@@ -103,8 +103,11 @@
     in
     {
       checks.x86_64-linux = checksFor pkgs;
-      # Runs headless sway, which only builds on Linux.
-      checks.aarch64-darwin = removeAttrs (checksFor macPkgs) [ "wlinhibit-exits" ];
+      # Both build t14's Linux packages (headless sway, every theme's nvf config); t14 runs them.
+      checks.aarch64-darwin = removeAttrs (checksFor macPkgs) [
+        "wlinhibit-exits"
+        "themes"
+      ];
       formatter.x86_64-linux = pkgs.nixfmt-rs;
       formatter.aarch64-darwin = macPkgs.nixfmt-rs;
       ports = builtins.mapAttrs (

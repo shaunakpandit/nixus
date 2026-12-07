@@ -6,6 +6,8 @@
   home.packages = with pkgs; [
     _1password-cli
     awscli2
+    # Database GUI for MySQL and PostgreSQL; enable its Vim keymap in settings
+    beekeeper-studio
     caddy
     powershell
   ];

@@ -5,6 +5,7 @@
     ./base.nix
     ../aerospace.nix
     ../ghostty.nix
+    ../zen.nix
     ../shell/claudeCode.nix
   ];
 

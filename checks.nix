@@ -49,9 +49,10 @@ in
   deadnix = check "deadnix" [ pkgs.deadnix ] "deadnix --fail --no-underscore .";
 
   # nix flake check evaluates nixosConfigurations itself but not darwinConfigurations. The .drv paths
-  # force every Mac's evaluation, assertions included, without building it.
+  # force every Mac's evaluation, assertions included. Without their context: a drvPath depends on
+  # every output in the closure, so the check would build and download each Mac's whole toolchain.
   macs-evaluate = pkgs.writeText "macs-evaluate" (
-    toString (lib.mapAttrsToList (_: mac: mac.system.drvPath) macs)
+    toString (lib.mapAttrsToList (_: mac: builtins.unsafeDiscardStringContext mac.system.drvPath) macs)
   );
 
   repo-rules = check "repo-rules" [ ] ''
