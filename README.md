@@ -54,7 +54,7 @@ Macs import `system/profiles/mac.nix` and `home/profiles/mac.nix` and are listed
    sudo nix run nix-darwin/master#darwin-rebuild -- switch --flake ~/dev/nixus#<name>
    ```
    From then on, `rb` rebuilds.
-4. Grant AeroSpace Accessibility access, and join the tailnet with `sudo tailscale up`.
+4. Grant AeroSpace Accessibility access, and open Tailscale from Applications to approve its system extension and log in.
 
 ### Servers
 
@@ -153,7 +153,7 @@ A host imports one system profile and one home profile; each profile imports the
 - **system/profiles/base.nix**: stylix theme, boot, locale, store optimisation and weekly GC, NetworkManager, printing, zsh, the user account, shared CLI packages.
 - **system/profiles/desktop.nix**: base plus pipewire audio, the mango Wayland compositor, QMK/peripheral udev rules, Helium browser policies, Dolphin, Plexamp.
 - **system/profiles/server.nix**: base plus fail2ban, tailscale (subnet router), Docker/OCI with weekly image refresh and the NVIDIA container toolkit, terminfo for SSH, compose2nix.
-- **system/profiles/mac.nix**: nix-darwin base: stylix, the shared CLI packages, Nix GC, declarative Homebrew, Zen, a tailscale client.
+- **system/profiles/mac.nix**: nix-darwin base: stylix, the shared CLI packages, Nix GC, declarative Homebrew, Zen, the Tailscale app.
 - **home/profiles/base.nix**: zsh/shell, tmux, Neovim with LSPs and formatters, dev tools, CLI utilities, `mytools`. Kept portable for macOS hosts.
 - **home/profiles/desktop.nix**: mango config, Ghostty, LibreWolf, mangobar, the dark/light theme toggle, Fuzzel, feh, Sioyek, EasyEffects, IPTVnator, idle/suspend, cliamp, newsboat, Claude Code.
 - **home/profiles/mac.nix**: base plus AeroSpace, Ghostty, Claude Code.
