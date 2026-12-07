@@ -1,7 +1,10 @@
 # Work tools. Teams, OneDrive (SharePoint) and Docker Desktop are casks in system/darwin/.
 { pkgs, ... }:
 {
-  imports = [ ./dev.nix ];
+  imports = [
+    ./dev.nix
+    ./aliases.nix
+  ];
 
   home.packages = with pkgs; [
     _1password-cli

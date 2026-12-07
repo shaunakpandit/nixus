@@ -95,6 +95,11 @@ in
       fh = "fuzzel -d --lines=0 --prompt=\"nix-options: \" | xargs -I {} xdg-open \"https://home-manager-options.extranix.com/?query={}&release=master\"";
       fo = "fuzzel -d --lines=0 --prompt=\"homemanager-options: \" | xargs -I {} xdg-open \"https://search.nixos.org/options?channel=unstable&query={}\"";
       gl = "git pull";
+      gcam = "git commit -a -m";
+      gco = "git checkout";
+      gcm = "git checkout main";
+      gmain = "git merge main";
+      ggpush = "git push origin $(git_current_branch)";
       bios = "systemctl reboot --firmware-setup";
       hugh = "ssh hugh@${config.var.homelab.thoth}";
       rama = "ssh icarus@${config.var.homelab.rama}";
