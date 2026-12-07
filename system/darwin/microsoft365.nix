@@ -3,6 +3,7 @@
 {
   homebrew.casks = [
     "microsoft-teams"
+    # The .pkg refuses to install over an App Store copy of OneDrive; remove that first.
     "onedrive"
   ];
 }
