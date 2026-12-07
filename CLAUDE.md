@@ -1,12 +1,12 @@
 # CLAUDE.md
 
-A NixOS flake (nixos-unstable + home-manager) for five machines. The repo lives at `~/dev/nixus` (the rebuild alias depends on it) and is public, so **never write secrets into it.** The goal is a repo a human reads easily, where adding a host is a few lines.
+A NixOS flake (nixos-unstable + home-manager, nix-darwin for the Mac) for five machines. The repo lives at `~/dev/nixus` (the rebuild alias depends on it) and is public, so **never write secrets into it.** The goal is a repo a human reads easily, where adding a host is a few lines.
 
 | Host    | User      | Role                                                                     |
 |---------|-----------|--------------------------------------------------------------------------|
 | `t14`   | `void`    | ThinkPad T14 AMD laptop: CachyOS kernel, mango WM, gaming, sops          |
 | `d4080` | `void`    | NVIDIA desktop: CachyOS kernel, mango WM, gaming, Star Citizen           |
-| `thea`  | `shaunak` | Work laptop: desktop plus work tools                                     |
+| `thea`  | `shaunakpandit` | Work MacBook Pro (nix-darwin): AeroSpace, Homebrew casks, dev databases |
 | `thoth` | `hugh`    | Headless server, legacy NVIDIA: most containers, claudebox microVM       |
 | `rama`  | `icarus`  | Headless server: pihole, unbound, glance agent                           |
 
@@ -16,7 +16,7 @@ Prefer enforcement over prose: when a mistake happens twice, turn it into a chec
 
 | Rule | Enforced by |
 |---|---|
-| Every host evaluates | `nix flake check` |
+| Every host evaluates, Macs included | `nix flake check` (`checks.macs-evaluate` for `darwinConfigurations`) |
 | Formatted with nixfmt | `checks.format`, edit hook |
 | No anti-patterns or dead code (`_name` for positional args, `# deadnix: skip` for kept alternatives) | `checks.statix`, `checks.deadnix`, edit hook |
 | No hardcoded LAN IPs; use `config.var.homelab.<name>` | `checks.repo-rules` |
@@ -43,7 +43,7 @@ The edit hook (`home/shell/claudeCodeBase.nix`) formats and lints each `.nix` fi
 3. **Bug fixes reproduce first.** Rebuild the broken config with `extendModules` and watch it fail. Then add an assertion to the feature file whose message names the fix, plus a `checks.nix` entry proving the assertion fires on the broken config. `checks.pihole-dns-fallback` is the template.
 4. Evaluation can't see runtime paths like who connects to which port. Don't remove access (firewall ports, services, permissions) based on reasoning alone; compare the effective result against master (e.g. the open port set) and keep it identical unless the user agrees to change it.
 5. New files are invisible to flakes until `git add`ed. Stage them.
-6. Never activate. Report the files changed, the hosts affected, and what you verified, then ask the user to run `rb` (`sudo nixos-rebuild switch --flake ~/dev/nixus#<host>`).
+6. Never activate. Report the files changed, the hosts affected, and what you verified, then ask the user to run `rb` (`sudo nixos-rebuild switch --flake ~/dev/nixus#<host>`, or `darwin-rebuild` on thea).
 
 Claude's allowed and denied commands are in `home/shell/claudeCode.nix`. Run `nix` commands alone (no pipes or `&&`), or the Bash sandbox blocks the daemon socket. Use `nix build --no-link` so no `result` symlink lands in the repo.
 
@@ -56,16 +56,17 @@ Every change is expressed in Nix. No `nix-env`, `nix profile`, `pip`/`npm -g`, `
 Three layers, each importing only the one below:
 
 ```
-hosts/<host>/           configuration.nix, home.nix, variables.nix, hardware-configuration.nix
-system|home/profiles/   base, desktop, server, work: the shared baseline for a kind of machine
+hosts/<host>/           configuration.nix, home.nix, variables.nix, hardware-configuration.nix (not on a Mac)
+system|home/profiles/   base, desktop, server, mac: the shared baseline for a kind of machine
 system/ home/ containers/   features: one service or tool per file
 ```
 
 - **Hosts** import exactly one system profile and one home profile, plus extra features, and hold only what is unique to the machine (kernel, firewall ports, ssh keys, secrets, `stateVersion`). Two hosts carrying the same lines means it belongs in a profile or feature.
-- **Profiles**: `base` (every host) → `desktop` (t14, d4080) → `work` (thea); `base` → `server` (thoth, rama). `home/profiles/base.nix` must stay portable (no wayland, systemd user services, or Linux-only packages) for future macOS hosts.
+- **Profiles**: `base` (every NixOS host) → `desktop` (t14, d4080); `base` → `server` (thoth, rama); `mac` (thea, nix-darwin). On the home side, `mac` imports `base`, so `home/profiles/base.nix` must stay portable (no wayland, systemd user services, or Linux-only packages); guard a Linux-only line in a shared module with `lib.mkIf pkgs.stdenv.hostPlatform.isLinux`. Packages every host wants go in `system/cli.nix`.
 - **Features** are switched on by importing them, never by enable-flags. A feature imports its own flake module (`system/mango.nix` imports `inputs.mangowm.nixosModules.mango`), so `flake.nix` never learns which host uses what. A rule a feature depends on lives in that feature as an `assertion`.
 - `var.nix` declares the typed `config.var.*` options and their defaults; both base profiles import it. A host's `variables.nix` only sets values (`hostname`, `username`, and any non-defaults) and is imported by both `configuration.nix` and `home.nix`. `homelab.nix` is the one list of LAN addresses, exposed as `config.var.homelab.<name>`; a server needs its own entry (tailscale advertises it).
 - Lists such as `extraGroups` and `systemPackages` merge: add to them, don't redefine them.
+- `system/darwin/` holds macOS-only features. Homebrew installs only the casks they list (GUI apps nixpkgs can't build for macOS); every rebuild uninstalls anything else, so never `brew install`. Services run as `launchd.user.agents`.
 - `containers/` holds `oci-containers` definitions (some generated by `compose2nix`). `system/virtualisation.nix` restarts the ones with `pull = "always"` weekly to pick up new images; pihole and unbound don't pull (DNS must survive an internet outage) and are updated by hand. It also opens every container's published ports in the firewall. Docker routes LAN traffic around the firewall, but a container reaching another through the host's address goes through it. A host-network container opens its own ports in its file. `nix eval --raw .#ports.<host>` shows everything a host exposes and which file opened it.
 - `dots/` holds raw config files linked by home-manager, `packages/` holds custom derivations, and `themes/` holds themes (`themes/wallpapers.nix` is the wallpaper catalog, not a theme).
 

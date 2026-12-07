@@ -2,10 +2,8 @@
 {
   var = {
     hostname = "thea";
-    username = "shaunak";
+    username = "shaunakpandit";
     theme = "darkmetal-proton";
     font = "zed-mono";
-    remap = "caps:ctrl_modifier,altwin:swap_lalt_lwin";
-    suspendOnBatteryOnly = true;
   };
 }

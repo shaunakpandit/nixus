@@ -1,26 +1,29 @@
-{ config, pkgs, ... }:
+# Work MacBook Pro (nix-darwin). First switch: README.md, "macOS".
+{ config, ... }:
+let
+  home = config.users.users.${config.var.username}.home;
+in
 {
   imports = [
     ./variables.nix
-    ./hardware-configuration.nix
-    ../../system/profiles/work.nix
-    ../../system/laptop.nix
+    ../../system/profiles/mac.nix
+    ../../system/darwin/microsoft365.nix
+    ../../system/darwin/docker.nix
+    ../../system/darwin/mysql.nix
+    ../../system/darwin/postgresql.nix
+    ../../system/darwin/redis.nix
   ];
 
-  boot.kernelPackages = pkgs.linuxPackages_latest;
+  # After Finder, which macOS always puts first. Home Manager Apps are home-manager's copies of nixpkgs apps.
+  system.defaults.dock.persistent-apps = [
+    "${home}/Applications/Home Manager Apps/Ghostty.app"
+    "/Applications/Microsoft Teams.app"
+    "/Applications/Discord.app"
+    "/Applications/GitHub Desktop.app"
+    "${home}/Applications/Home Manager Apps/Beekeeper Studio.app"
+    "/Applications/Zed.app"
+    "/Applications/Zen.app"
+  ];
 
-  # Only applies to `nixos-rebuild build-vm`, so the throwaway password never reaches real hardware.
-  virtualisation.vmVariant = {
-    users.users.${config.var.username}.initialPassword = "test";
-    virtualisation = {
-      memorySize = 8192;
-      cores = 4;
-      qemu.options = [
-        "-device virtio-vga-gl"
-        "-display gtk,gl=on"
-      ];
-    };
-  };
-
-  system.stateVersion = "25.11"; # Matches t14 for test-booting; use the installer's value on the real machine.
+  system.stateVersion = 6;
 }

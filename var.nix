@@ -123,7 +123,9 @@ in
     };
     rebuildCommand = mkOption {
       type = types.str;
-      default = "sudo nixos-rebuild switch --flake ~/dev/nixus#${config.var.hostname}";
+      default = "sudo ${
+        if pkgs.stdenv.hostPlatform.isDarwin then "darwin-rebuild" else "nixos-rebuild"
+      } switch --flake ~/dev/nixus#${config.var.hostname}";
     };
     # LAN addresses; use config.var.homelab.<name> instead of hardcoding them.
     homelab = mkOption {

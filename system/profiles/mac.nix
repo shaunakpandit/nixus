@@ -1,0 +1,42 @@
+# Every macOS host (nix-darwin). The host sets var.username and var.hostname in its variables.nix
+# (options in var.nix). Pair with home/profiles/mac.nix.
+{ config, inputs, ... }:
+{
+  imports = [
+    ../../var.nix
+    inputs.stylix.darwinModules.stylix
+    ../stylix.nix
+    ../cli.nix
+    ../darwin/homebrew.nix
+  ];
+
+  nixpkgs.hostPlatform = "aarch64-darwin";
+  nixpkgs.config.allowUnfree = true;
+
+  nix.settings.experimental-features = [
+    "nix-command"
+    "flakes"
+  ];
+  nix.gc = {
+    automatic = true;
+    interval = {
+      Weekday = 0;
+      Hour = 3;
+    };
+    options = "--delete-older-than 7d";
+  };
+  # In place of auto-optimise-store, which nix-darwin warns can corrupt the store on macOS.
+  nix.optimise.automatic = true;
+
+  # Owns homebrew and `system.defaults`; activation itself runs as root.
+  system.primaryUser = config.var.username;
+  users.users.${config.var.username}.home = "/Users/${config.var.username}";
+
+  programs.zsh.enable = true;
+  environment.pathsToLink = [ "/share/zsh" ];
+
+  # Join or switch tailnets with `sudo tailscale up` / `tailscale switch`.
+  services.tailscale.enable = true;
+
+  homebrew.casks = [ "zen" ];
+}

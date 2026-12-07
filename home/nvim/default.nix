@@ -149,21 +149,24 @@
     };
   };
 
-  xdg.desktopEntries.nvim = {
-    name = "Neovim";
-    comment = "Edit text files";
-    exec = "ghostty -e nvim %F";
-    icon = "nvim";
-    terminal = false;
-    categories = [
-      "Utility"
-      "TextEditor"
-    ];
-    mimeType = [
-      "text/plain"
-      "text/x-python"
-      "text/x-tex"
-    ];
+  # Opens text files in nvim from Linux file managers; macOS has no .desktop files.
+  xdg.desktopEntries = lib.mkIf pkgs.stdenv.hostPlatform.isLinux {
+    nvim = {
+      name = "Neovim";
+      comment = "Edit text files";
+      exec = "ghostty -e nvim %F";
+      icon = "nvim";
+      terminal = false;
+      categories = [
+        "Utility"
+        "TextEditor"
+      ];
+      mimeType = [
+        "text/plain"
+        "text/x-python"
+        "text/x-tex"
+      ];
+    };
   };
 
   home.packages = with pkgs; [
