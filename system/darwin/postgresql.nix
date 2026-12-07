@@ -10,6 +10,8 @@
   services.postgresql = {
     enable = true;
     package = pkgs.postgresql_16;
+    # The thea app's embedding tables use pgvector's vector type.
+    extraPlugins = [ config.services.postgresql.package.pkgs.pgvector ];
     # No spaces: the module's start script leaves it unquoted.
     dataDir = "${config.users.users.${config.var.username}.home}/.local/share/postgresql/16";
     initdbArgs = [
