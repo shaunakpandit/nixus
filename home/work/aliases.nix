@@ -8,7 +8,7 @@
       # Thea run scripts
       dep = "composer clear-cache && composer install && npm cache clean --force && npm ci";
       bld = "npm run build";
-      dev = "npm run dev";
+      dev = "npm run dev:all";
       tup = "bld && dev";
       ftup = "dep && bld && dev";
       logdb = "npm run worker";

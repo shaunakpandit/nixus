@@ -1,0 +1,54 @@
+# Claude Code extras for work: all of gh, agent-browser, ffmpeg.
+{ lib, pkgs, ... }:
+{
+  home.packages = [
+    pkgs.agent-browser
+    pkgs.ffmpeg
+  ];
+
+  programs.claude-code = {
+    # Teaches Claude the agent-browser CLI (ships with the package), as in system/claudebox.nix.
+    skills.agent-browser = "${pkgs.agent-browser}/skills/agent-browser";
+    settings = {
+      # nixpkgs' Chrome instead of agent-browser downloading its own; no Chrome is installed on thea.
+      env.AGENT_BROWSER_EXECUTABLE_PATH = lib.getExe pkgs.google-chrome;
+      permissions = {
+        allow = [
+          "Bash(gh:*)"
+          "Bash(agent-browser:*)"
+          "Bash(ffmpeg:*)"
+          "Bash(ffprobe:*)"
+        ];
+        # Token access, credentials, code execution, and irreversible repo changes.
+        deny = [
+          "Bash(gh auth:*)"
+          "Bash(gh secret:*)"
+          "Bash(gh variable:*)"
+          "Bash(gh extension:*)"
+          "Bash(gh ssh-key:*)"
+          "Bash(gh gpg-key:*)"
+          "Bash(gh repo delete:*)"
+          "Bash(gh repo archive:*)"
+          "Bash(gh repo rename:*)"
+          "Bash(gh repo edit *--visibility*)"
+          "Bash(gh release delete:*)"
+          "Bash(gh pr merge:*)"
+          "Bash(gh api *DELETE*)"
+
+          # agent-browser runs unsandboxed, so keep it from reading local files (~/.ssh) or uploading them.
+          # shortcut: a blacklist over its flags, like the nix one in claudeCode.nix.
+          "Bash(agent-browser *file:*)"
+          "Bash(agent-browser *--allow-file-access*)"
+          "Bash(*ALLOW_FILE_ACCESS*)"
+          "Bash(agent-browser *upload *)"
+        ];
+      };
+      sandbox.excludedCommands = [
+        # gh needs ~/.config/gh (denied in the sandbox) and the GitHub API (not reachable through its proxy).
+        "gh *"
+        # Chrome can't start inside the macOS sandbox (it can't nest its own, and Mach ports are blocked).
+        "agent-browser *"
+      ];
+    };
+  };
+}

@@ -4,6 +4,7 @@
   imports = [
     ./dev.nix
     ./aliases.nix
+    ./claude.nix
   ];
 
   home.packages = with pkgs; [

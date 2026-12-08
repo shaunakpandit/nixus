@@ -35,8 +35,10 @@
   programs.zsh.enable = true;
   environment.pathsToLink = [ "/share/zsh" ];
 
-  # Join or switch tailnets with `sudo tailscale up` / `tailscale switch`.
-  services.tailscale.enable = true;
-
-  homebrew.casks = [ "zen" ];
+  # tailscale-app is the standalone app (a system extension macOS network settings see), not
+  # nix-darwin's services.tailscale, a CLI-only tailscaled that System Settings never recognizes.
+  homebrew.casks = [
+    "zen"
+    "tailscale-app"
+  ];
 }
