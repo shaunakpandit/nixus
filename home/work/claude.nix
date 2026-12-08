@@ -9,6 +9,12 @@
   programs.claude-code = {
     # Teaches Claude the agent-browser CLI (ships with the package), as in system/claudebox.nix.
     skills.agent-browser = "${pkgs.agent-browser}/skills/agent-browser";
+    # Appended to the global CLAUDE.md from claudeCode.nix (context is `lines`, so definitions concatenate).
+    context = lib.mkAfter ''
+      ## Browser
+
+      - `agent-browser` runs outside the sandbox (Chrome can't start inside it) only when the command is exactly one bare call, e.g. `agent-browser --session <name> open <url>`. Run it alone: no `export …;`, `cd … &&`, pipes, `;`, or `&&`, or it stays sandboxed and fails. Use a named `--session` on every call.
+    '';
     settings = {
       # nixpkgs' Chrome instead of agent-browser downloading its own; no Chrome is installed on thea.
       env.AGENT_BROWSER_EXECUTABLE_PATH = lib.getExe pkgs.google-chrome;
