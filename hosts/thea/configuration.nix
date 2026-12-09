@@ -21,7 +21,7 @@ in
     "/Applications/Discord.app"
     "/Applications/GitHub Desktop.app"
     "${home}/Applications/Home Manager Apps/Beekeeper Studio.app"
-    "/Applications/Zed.app"
+    "${home}/Applications/Home Manager Apps/Zed.app"
     "/Applications/Zen.app"
   ];
 

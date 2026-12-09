@@ -1,6 +1,6 @@
-# Zed's settings and the zsql SQL client extension (packages/zed-db.nix). Zed itself is the
-# self-updating app in /Applications, so home-manager installs no package. Settings are merged
-# into Zed's settings.json on each switch, so changes made in Zed (like zsql connections) stay.
+# Zed from the zsql fork (packages/zed-zsql.nix: the Database panel, no self-updating) with its
+# completion extension (packages/zed-db.nix). Settings are merged into Zed's settings.json on each
+# switch, so changes made in Zed (like connections saved in the panel) stay.
 {
   config,
   lib,
@@ -9,6 +9,7 @@
 }:
 let
   zed-db = pkgs.callPackage ../packages/zed-db.nix { };
+  zed-zsql = pkgs.callPackage ../packages/zed-zsql.nix { };
   dataDir =
     if pkgs.stdenv.hostPlatform.isDarwin then
       "Library/Application Support/Zed"
@@ -18,7 +19,8 @@ in
 {
   programs.zed-editor = {
     enable = true;
-    package = null;
+    # The fork ships Zed.app for Apple silicon only; elsewhere Zed is installed by hand.
+    package = if pkgs.stdenv.hostPlatform.isDarwin then zed-zsql else null;
     # zsql attaches to the SQL language from the registry's sql extension.
     extensions = [ "sql" ];
     # The Nix-built servers, so the extension skips downloading its own.
