@@ -17,13 +17,13 @@ buildGoModule (finalAttrs: {
     owner = "shaunakpandit";
     repo = "zed-db";
     tag = "v${finalAttrs.version}";
-    hash = lib.fakeHash;
+    hash = "sha256-Nsgmj7SFclaik/3oKuCKJPQeImFDY7sBR/0guS9CW2I=";
   };
 
   # nixpkgs' rustc has no wasm32-wasip2 std, so take the release's build of this tag.
   wasm = fetchurl {
     url = "https://github.com/shaunakpandit/zed-db/releases/download/v${finalAttrs.version}/extension.wasm";
-    hash = lib.fakeHash;
+    hash = "sha256-tvdLLqQP4Yfgh/Psol047+q6vM6M89IvWHh4+GHUw34=";
   };
 
   modRoot = "zsql-lsp";
