@@ -161,7 +161,8 @@ let
         {
           image = "home.img";
           mountPoint = "/home";
-          size = 40960;
+          # microvm.nix uses size only when it creates the image; growing an existing one is manual (truncate + resize2fs).
+          size = 81920;
         }
         {
           image = "nix-rw.img";
