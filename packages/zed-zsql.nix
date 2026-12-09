@@ -1,42 +1,36 @@
-# Zed built from the fork github.com/shaunakpandit/zed (branch zsql, with the Database panel):
-# the Zed.app its CI publishes for Apple silicon, with self-updating compiled out.
+# Zed built from the fork github.com/shaunakpandit/zed (branch zsql, with the Database panel),
+# compiled on the machine with nixpkgs' Zed recipe: the fork tracks the same Zed release.
+# shortcut: builds locally (30-60 min per bump) because GitHub's macOS runners rarely pick up the
+# fork's release job; switch back to the CI's Zed.app release once that builds reliably.
 {
-  lib,
-  stdenvNoCC,
-  fetchurl,
-  unzip,
+  zed-editor,
+  fetchFromGitHub,
 }:
 
-stdenvNoCC.mkDerivation (finalAttrs: {
+zed-editor.overrideAttrs (old: {
   pname = "zed-zsql";
-  # The fork's release tag is zsql-<version>: the build date and commit.
-  version = "20261209-b367e9f";
 
-  src = fetchurl {
-    url = "https://github.com/shaunakpandit/zed/releases/download/zsql-${finalAttrs.version}/Zed-aarch64.zip";
-    hash = "sha256-QwZGIZyY5KiUgziClqX2pptOg2EyuqWc9wgKnDR5UKc=";
+  src = fetchFromGitHub {
+    owner = "shaunakpandit";
+    repo = "zed";
+    # zsql at "Merge pull request #12" (completion through sqls, built in).
+    rev = "8dd51e4f4aa9793d06ba608b723360425234a6c2";
+    hash = "sha256-Y2m8stXBkxRBUxmeJxvR+yDj7RXgeFiwoxgnO1VPdMg=";
   };
 
-  nativeBuildInputs = [ unzip ];
-  sourceRoot = "Zed.app";
+  # The fork adds crates (sqlx, redis), so its vendored dependencies differ from Zed's.
+  cargoHash = "sha256-M6h94yxSv91x5rHjbxcKCuJ5timxspUzgFjM2IeMO4o=";
 
-  installPhase = ''
-    runHook preInstall
-    mkdir -p $out/Applications/Zed.app $out/bin
-    cp -R . $out/Applications/Zed.app
-    ln -s $out/Applications/Zed.app/Contents/MacOS/cli $out/bin/zed
-    runHook postInstall
+  # Zed's whole test suite takes hours on a laptop; the fork's CI runs the panel's tests.
+  doCheck = false;
+
+  postInstall = (old.postInstall or "") + ''
+    ln -s zeditor $out/bin/zed
   '';
 
-  # CI signed the app (ad hoc); fixup would strip and patch its binaries and break the signature.
-  dontFixup = true;
-
-  meta = {
+  meta = old.meta // {
     description = "Zed with a native SQL client (the zsql fork)";
     homepage = "https://github.com/shaunakpandit/zed";
-    license = lib.licenses.gpl3Plus;
     mainProgram = "zed";
-    platforms = [ "aarch64-darwin" ];
-    sourceProvenance = [ lib.sourceTypes.binaryNativeCode ];
   };
 })
