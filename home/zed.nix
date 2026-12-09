@@ -50,6 +50,16 @@ in
           "ctrl-l" = "workspace::ActivatePaneRight";
         };
       }
+      # ctrl-l from the rightmost pane lands in a dock; these lead back out.
+      {
+        context = "(ProjectPanel && not_editing) || DatabasePanel";
+        bindings = {
+          "ctrl-h" = "workspace::ActivatePaneLeft";
+          "ctrl-j" = "workspace::ActivatePaneDown";
+          "ctrl-k" = "workspace::ActivatePaneUp";
+          "ctrl-l" = "workspace::ActivatePaneRight";
+        };
+      }
       # The completion menu (and code actions), in place of insert mode's ctrl-k digraph.
       {
         context = "Editor && (showing_code_actions || showing_completions)";
