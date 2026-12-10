@@ -1,5 +1,5 @@
 {
-  description = "NixOS hosts t14, d4080, thoth, rama; nix-darwin host thea";
+  description = "NixOS hosts t14, horizon, d4080, thoth, rama; nix-darwin host thea";
 
   inputs = {
     nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
@@ -125,6 +125,7 @@
 
       nixosConfigurations = {
         t14 = mkHost "t14";
+        horizon = mkHost "horizon";
         d4080 = mkHost "d4080";
         thoth = mkHost "thoth";
         rama = mkHost "rama";
