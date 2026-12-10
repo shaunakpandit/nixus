@@ -5,6 +5,7 @@ keys:
   - &void age1tffmq7e9ksp2vellqj8mmqyqmtv3ha5ghtr23n29ceymqqrea4hsgqsa0f
   # d4080's own key (~/.config/sops/age/keys.txt on d4080).
   - &d4080 age1yuyh8269nurw8jasvr2uc7d8636wtps5cwgkjc0vhpjthlvtjyzsh703m8
+  # horizon's own key goes here after its install (`age-keygen -y` on horizon), as &horizon.
 creation_rules:
   - path_regex: secrets/t14\.yaml$
     key_groups:
@@ -15,4 +16,10 @@ creation_rules:
     key_groups:
       - age:
           - *d4080
+          - *void
+  # Starts as a copy of t14.yaml. After horizon's install, add *horizon here and run
+  # `sops updatekeys secrets/horizon.yaml` on a machine holding void's key.
+  - path_regex: secrets/horizon\.yaml$
+    key_groups:
+      - age:
           - *void

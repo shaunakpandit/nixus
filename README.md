@@ -7,6 +7,7 @@ A NixOS flake (nixos-unstable + home-manager, plus nix-darwin for the work Mac) 
 | Host    | User     | Machine                       | Role                                                                    |
 |---------|----------|-------------------------------|-------------------------------------------------------------------------|
 | `t14`   | `void`   | ThinkPad T14 AMD              | Laptop: mango WM, CachyOS kernel, gaming, sops, builds offloaded to thoth |
+| `horizon` | `void` | MacBook Pro 16" 2019 (Intel, T2) | The t14's replacement: same setup on the linux-t2 kernel, Intel GPU with the AMD one off unless booted with `dgpu` |
 | `d4080` | `void`   | Desktop, RTX 4080             | Desktop: mango WM, CachyOS kernel, gaming, Star Citizen                  |
 | `thea`  | `shaunakpandit` | Work MacBook Pro (nix-darwin) | AeroSpace, Teams, OneDrive/SharePoint, Docker, MySQL, PostgreSQL, Redis, PHP/Node/.NET |
 | `thoth` | `hugh`   | Headless server, legacy NVIDIA | Main homelab: Plex, Open WebUI, Grimmory, Crafty, Glance/Gatus, claudebox VM |
@@ -163,18 +164,21 @@ A host imports one system profile and one home profile; each profile imports the
 | Feature | What it does | Used by |
 |---|---|---|
 | `system/cachyos.nix` | CachyOS kernels and binary cache | t14, d4080 |
-| `system/gaming` | GPU/32-bit drivers, Steam, RuneLite | t14, d4080 |
+| `system/gaming` | GPU/32-bit drivers, Steam, RuneLite | t14, horizon, d4080 |
 | `system/gaming/performance.nix` | CachyOS sysctls, zram, ntsync | d4080 |
 | `system/gaming/starcitizen.nix` | RSI launcher via nix-citizen, input/cache tweaks | d4080 |
 | `system/nvidia.nix` / `nvidiaLegacy.nix` | NVIDIA drivers (current / Pascal-era) | d4080 / thoth, rama |
-| `system/laptop.nix` | Power management, backlight | t14 |
-| `system/sops.nix` | sops-nix, decrypts `secrets/<host>.yaml` | t14 |
+| `system/laptop.nix` | Power management, backlight | t14, horizon |
+| `system/sops.nix` | sops-nix, decrypts `secrets/<host>.yaml` | t14, horizon, d4080 |
+| `system/thothBuilder.nix` | Offloads Nix builds to thoth (sops secret `nixbuild_ssh_key`) | t14, horizon |
+| `system/openrouter.nix` | OpenRouter API key at `~/.config/openrouter/api_key` (sops) | t14, horizon |
+| `system/tailscaleClient.nix` | Tailscale as a client accepting the homelab routes | t14, horizon |
 | `system/mtp.nix` | MTP device access | thoth |
 | `system/claudebox.nix` | microVMs where Claude runs isolated (internet + home DNS only), one per `claudebox.boxes.<name>`, sharing a CPU/RAM pool and optionally the GPU (virgl); setup steps in the file | thoth |
-| `home/protondrive.nix` | Mounts Proton Drive at `~/ProtonDrive` with rclone (needs sops secrets, below) | t14 |
+| `home/protondrive.nix` | Mounts Proton Drive at `~/ProtonDrive` with rclone (needs sops secrets, below) | t14, horizon, d4080 |
 | `home/helium.nix`, `home/discord.nix`, `home/games/*` | Helium browser, Discord (Vencord), Prism Launcher, chess-tui | various |
 | `home/nightlight.nix`, `home/idleSuspend.nix`, `home/joystickIdleInhibit.nix` | Bar night-light toggle, idle suspend (battery-only on laptops), no blanking while a gamepad/HOTAS is in use | various |
-| `home/tradingview.nix`, `home/vnc.nix`, `home/dunst.nix` | TradingView, VNC client, notifications | t14 |
+| `home/tradingview.nix`, `home/vnc.nix`, `home/dunst.nix` | TradingView, VNC client, notifications | t14, horizon |
 | `home/work` | PHP 8.5 (redis), Node 24, TypeScript, .NET 10, 1Password/AWS CLIs, caddy, PowerShell, work git email | thea |
 | `system/darwin/microsoft365.nix`, `docker.nix` | Teams and OneDrive casks, Docker Desktop | thea |
 | `system/darwin/mysql.nix`, `postgresql.nix`, `redis.nix` | MySQL 8.4, PostgreSQL 16, Redis as launchd agents, localhost only, sockets in `/tmp` | thea |
@@ -207,7 +211,7 @@ thoth is the main server; rama is replacing the two Raspberry Pis (Pi-hole/Unbou
 | Unbound | rama | 5335 | recursive resolver behind Pi-hole |
 | Glance agent | rama | 27973 | stats for thoth's Glance |
 
-To add a container: create `containers/<name>.nix` (`virtualisation.oci-containers`), import it in the server's `configuration.nix`, open its ports there, and add it to `containers/monitoring.nix` if it should appear on the dashboard. t14 uses thoth as a remote Nix builder.
+To add a container: create `containers/<name>.nix` (`virtualisation.oci-containers`), import it in the server's `configuration.nix`, open its ports there, and add it to `containers/monitoring.nix` if it should appear on the dashboard. t14 and horizon use thoth as a remote Nix builder (`system/thothBuilder.nix`).
 
 ## Theming
 
