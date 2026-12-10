@@ -1,6 +1,7 @@
 # Zed from the zsql fork (packages/zed-zsql.nix: the Database panel, no self-updating). The fork
 # runs sqls for SQL completion, pointed at the panel's connection. Settings are merged into Zed's
 # settings.json on each switch, so changes made in Zed (like connections saved in the panel) stay.
+# Stylix's zed target sets the theme and fonts.
 {
   lib,
   pkgs,
@@ -22,8 +23,63 @@ in
       path = lib.getExe pkgs.sqls;
       arguments = [ ];
     };
-  };
 
-  # Keep Zed's own theme and fonts; settings from home-manager win over Zed's on every switch.
-  stylix.targets.zed.enable = false;
+    # keymap.json is written from here only; a binding added in Zed's keymap editor won't save.
+    mutableUserKeymaps = false;
+    # User bindings win over Zed's and vim's defaults in the same context.
+    userKeymaps = [
+      {
+        context = "Workspace && vim_mode != insert";
+        bindings."f f" = "file_finder::Toggle";
+      }
+      {
+        context = "Editor && vim_mode == insert";
+        bindings."j k" = "vim::NormalBefore";
+      }
+      {
+        context = "Editor && vim_mode == normal";
+        bindings = {
+          "W W" = "workspace::Save";
+          "shift-h" = "vim::GoToPreviousTab";
+          "shift-l" = "vim::GoToTab";
+          "b d" = "pane::CloseActiveItem";
+          "ctrl--" = "workspace::NewTerminal";
+          "ctrl-h" = "workspace::ActivatePaneLeft";
+          "ctrl-j" = "workspace::ActivatePaneDown";
+          "ctrl-k" = "workspace::ActivatePaneUp";
+          "ctrl-l" = "workspace::ActivatePaneRight";
+        };
+      }
+      # ctrl-l from the rightmost pane lands in a dock; these lead back out.
+      {
+        context = "(ProjectPanel && not_editing) || DatabasePanel";
+        bindings = {
+          "ctrl-h" = "workspace::ActivatePaneLeft";
+          "ctrl-j" = "workspace::ActivatePaneDown";
+          "ctrl-k" = "workspace::ActivatePaneUp";
+          "ctrl-l" = "workspace::ActivatePaneRight";
+        };
+      }
+      # The completion menu (and code actions), in place of insert mode's ctrl-k digraph.
+      {
+        context = "Editor && (showing_code_actions || showing_completions)";
+        bindings = {
+          "ctrl-j" = "editor::ContextMenuNext";
+          "ctrl-k" = "editor::ContextMenuPrevious";
+        };
+      }
+      {
+        context = "Editor && showing_completions";
+        bindings."ctrl-n" = "editor::ConfirmCompletion";
+      }
+      # Every picker: file finder, command palette, symbol search, the Database panel's lists.
+      {
+        context = "Picker > Editor";
+        bindings = {
+          "ctrl-j" = "menu::SelectNext";
+          "ctrl-k" = "menu::SelectPrevious";
+        };
+      }
+    ];
+  };
 }
