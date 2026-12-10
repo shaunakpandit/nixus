@@ -13,13 +13,13 @@ zed-editor.overrideAttrs (old: {
   src = fetchFromGitHub {
     owner = "shaunakpandit";
     repo = "zed";
-    # zsql at "Merge pull request #12" (completion through sqls, built in).
-    rev = "8dd51e4f4aa9793d06ba608b723360425234a6c2";
-    hash = "sha256-Y2m8stXBkxRBUxmeJxvR+yDj7RXgeFiwoxgnO1VPdMg=";
+    # zsql at "Merge pull request #17" (run marks, cell selection and copy, JSON pane, CSV export).
+    rev = "400380c52487d7a26c697a886fd6bf6c91ee81b4";
+    hash = "sha256-lMYT2PwK3fOetVanB3kh+lC8d5uGF7ScjQo28BlQRUE=";
   };
 
   # The fork adds crates (sqlx, redis), so its vendored dependencies differ from Zed's.
-  cargoHash = "sha256-M6h94yxSv91x5rHjbxcKCuJ5timxspUzgFjM2IeMO4o=";
+  cargoHash = "sha256-qp3ZowHIfdymsIA/YhSjPz77VL6JuorPL+HC0lOWuaU=";
 
   # Zed's whole test suite takes hours on a laptop; the fork's CI runs the panel's tests.
   doCheck = false;
