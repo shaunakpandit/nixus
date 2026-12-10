@@ -21,6 +21,11 @@
     ../../system/tailscaleClient.nix
   ];
 
+  # GRUB at the removable path (EFI/BOOT/BOOTX64.EFI), which the Mac firmware always finds,
+  # so installs never write the T2's NVRAM boot entries.
+  boot.loader.efi.canTouchEfiVariables = lib.mkForce false;
+  boot.loader.grub.efiInstallAsRemovable = true;
+
   hardware.apple-t2 = {
     # Wi-Fi firmware, extracted at build time from Apple's macOS recovery image (no macOS on the disk).
     firmware.enable = true;
