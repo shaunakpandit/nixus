@@ -17,6 +17,11 @@ in
     package = if pkgs.stdenv.hostPlatform.isDarwin then zed-zsql else null;
     # SQL syntax highlighting, from the registry's sql extension.
     extensions = [ "sql" ];
+    # No usage events or hang reports to zed.dev (both on by default), and no crash reports.
+    userSettings.telemetry = {
+      metrics = false;
+      diagnostics = false;
+    };
     # The fork's built-in `zsql` language server is sqls; it doesn't download one. The empty
     # arguments replace zed-db's `-sqls <path>`, which the settings merge would otherwise keep.
     userSettings.lsp.zsql.binary = {
