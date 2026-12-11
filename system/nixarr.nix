@@ -26,6 +26,11 @@ in
   systemd.tmpfiles.rules = [
     "d ${dirOf config.nixarr.vpn.wgConf} 0700 root root -"
     "z ${config.nixarr.vpn.wgConf} 0600 root root -"
+  ]
+  # Separate Plex music libraries. Setgid keeps new files in group media, like nixarr's own library dirs.
+  ++ map (format: "d ${config.nixarr.mediaDir}/library/music/${format} 2775 root media -") [
+    "flacs"
+    "mp3s"
   ];
 
   services.prowlarr = localAuth;
@@ -76,7 +81,7 @@ in
 
     # Lidarr has no settings-sync. One-time, in the UI (:8686):
     #   Settings > Download Clients > + qBittorrent: host 192.168.15.1, port 8085, category lidarr
-    #   Settings > Media Management > Root Folders > + /data/media/library/music, Quality Profile "Lossless" (FLAC minimum)
+    #   Settings > Media Management > Root Folders > + /data/media/library/music/flacs, Quality Profile "Lossless" (FLAC minimum)
     lidarr = enabled;
 
     bazarr = enabled // {
