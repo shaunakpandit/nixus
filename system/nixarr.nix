@@ -56,8 +56,8 @@ in
       vpn.enable = true;
     };
 
-    # Tailnet only: tailscale.nix opens 32400 on tailscale0. Keep Plex "Remote Access" off in its settings.
-    plex.enable = true;
+    # LAN and tailnet. Keep Plex "Remote Access" off in its settings so it isn't exposed to the internet.
+    plex = enabled;
 
     # Public trackers only. List available names: sudo nixarr show-prowlarr-schemas indexer | jq '.[].sort_name'
     prowlarr = enabled // {
