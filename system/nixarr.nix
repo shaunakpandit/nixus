@@ -22,6 +22,12 @@ in
 {
   imports = [ inputs.nixarr.nixosModules.default ];
 
+  # wg.conf holds the WireGuard private key; a plain `cp` left it world-readable.
+  systemd.tmpfiles.rules = [
+    "d ${dirOf config.nixarr.vpn.wgConf} 0700 root root -"
+    "z ${config.nixarr.vpn.wgConf} 0600 root root -"
+  ];
+
   services.prowlarr = localAuth;
   services.sonarr = localAuth;
   services.radarr = localAuth;
@@ -31,10 +37,8 @@ in
     enable = true;
     mediaUsers = [ config.var.username ];
 
-    # Proton WireGuard config, kept outside the repo. One-time setup:
-    #   sudo install -d -m 700 /data/.secret
-    #   sudo install -m 600 <proton-pt.conf> /data/.secret/wg.conf
-    #   sudo systemctl restart wg.service
+    # Proton WireGuard config, kept outside the repo (tmpfiles below keeps it root-only). One-time setup:
+    #   sudo cp <proton-pt.conf> /data/.secret/wg.conf && sudo systemctl restart wg.service
     # Verify the namespace exits through Proton: sudo ip netns exec wg curl -s ifconfig.me
     vpn = {
       enable = true;
