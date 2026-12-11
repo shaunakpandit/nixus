@@ -139,6 +139,8 @@ let
       done
       bazarr --data-urlencode settings-auth-type=form --data-urlencode "settings-auth-username=$username" \
         --data-urlencode "settings-auth-password=$password"
+    else
+      echo "no $login; skipping logins and qui" >&2
     fi
 
     seerr=http://127.0.0.1:${toString config.nixarr.seerr.port}/api/v1
@@ -191,7 +193,8 @@ let
         curl -fsS -c "$jar" -H 'Content-Type: application/json' --data "$credentials" $qui/api/auth/login >/dev/null
       fi
       if ! curl -fsS -b "$jar" $qui/api/instances | jq -e 'length > 0' >/dev/null; then
-        curl -fsS -b "$jar" -H 'Content-Type: application/json' $qui/api/instances \
+        # qui refuses writes without X-Requested-With (CSRF guard).
+        curl -fsS -b "$jar" -H 'X-Requested-With: XMLHttpRequest' -H 'Content-Type: application/json' $qui/api/instances \
           --data '{"name":"qBittorrent","host":"http://${qbittorrentHost}:${toString qbittorrentPort}","username":"","password":""}' >/dev/null
       fi
     fi

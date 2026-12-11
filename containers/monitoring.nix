@@ -23,11 +23,6 @@ let
       url = "http://${thoth}:3000";
     }
     {
-      name = "Plex";
-      url = "http://${thoth}:32400/web";
-      check = "http://${thoth}:32400/identity";
-    }
-    {
       name = "Grimmory";
       url = "http://${thoth}:6060";
     }
@@ -42,12 +37,47 @@ let
     }
   ];
 
+  # Both Plex servers and rama's nixarr stack (system/nixarr.nix). The arr /ping endpoints answer without a login.
+  mediaServices =
+    let
+      plex = name: host: {
+        inherit name;
+        url = "http://${host}:32400/web";
+        check = "http://${host}:32400/identity";
+      };
+      onRama = name: port: check: {
+        inherit name;
+        url = "http://${rama}:${toString port}";
+        check = "http://${rama}:${toString port}${check}";
+      };
+    in
+    [
+      (plex "Plex (thoth)" thoth)
+      (plex "Plex (rama)" rama)
+      (onRama "Seerr" 5055 "/api/v1/status")
+      (onRama "Sonarr" 8989 "/ping")
+      (onRama "Radarr" 7878 "/ping")
+      (onRama "Lidarr" 8686 "/ping")
+      (onRama "Prowlarr" 9696 "/ping")
+      (onRama "Bazarr" 6767 "/")
+      (onRama "qui (qBittorrent)" 5252 "/")
+    ];
+
   dnsCheck = {
     query-name = "example.com";
     query-type = "A";
   };
   connected = [ "[CONNECTED] == true" ];
   ok = [ "[STATUS] == 200" ];
+  httpChecks =
+    group:
+    map (service: {
+      inherit (service) name;
+      inherit group;
+      url = service.check or service.url;
+      client.insecure = service.insecure or false;
+      conditions = ok;
+    });
 
   gatusConfig = yaml.generate "gatus.yaml" {
     storage = {
@@ -55,13 +85,8 @@ let
       path = "/data/data.db";
     };
     endpoints =
-      map (service: {
-        inherit (service) name;
-        group = "thoth";
-        url = service.check or service.url;
-        client.insecure = service.insecure or false;
-        conditions = ok;
-      }) thothServices
+      httpChecks "thoth" thothServices
+      ++ httpChecks "media" mediaServices
       ++ [
         {
           name = "SSH";
@@ -163,6 +188,18 @@ let
     }
   ];
 
+  monitor = title: services: {
+    type = "monitor";
+    inherit title;
+    cache = "1m";
+    sites = map (service: {
+      title = service.name;
+      inherit (service) url;
+      check-url = service.check or service.url;
+      allow-insecure = service.insecure or false;
+    }) services;
+  };
+
   glanceConfig = yaml.generate "glance.yml" {
     # Defaults to thoth's theme; each browser can pick any repo theme in glance's theme picker (kept in a cookie).
     theme = glanceTheme config.lib.themes.${config.var.theme} // {
@@ -227,17 +264,8 @@ let
           {
             size = "full";
             widgets = [
-              {
-                type = "monitor";
-                title = "Services";
-                cache = "1m";
-                sites = map (service: {
-                  title = service.name;
-                  inherit (service) url;
-                  check-url = service.check or service.url;
-                  allow-insecure = service.insecure or false;
-                }) linkedServices;
-              }
+              (monitor "Services" linkedServices)
+              (monitor "Media" mediaServices)
               {
                 type = "docker-containers";
                 title = "thoth containers";
