@@ -1,3 +1,4 @@
+{ config, ... }:
 let
   # nofail: a dead disk must not keep DNS (pihole) from booting. nofail also drops the
   # ordering before local-fs.target, so restore it: tmpfiles and services see the dataset, not the empty dir.
@@ -25,6 +26,9 @@ in
     ../../containers/pihole.nix
     ../../containers/glance-remote.nix
   ];
+
+  # Read every service's logs (nixarr, samba, zfs) without sudo.
+  users.users.${config.var.username}.extraGroups = [ "systemd-journal" ];
 
   # ZFS refuses to import a pool last used by another hostId; from /etc/machine-id.
   networking.hostId = "fa16950e";
