@@ -11,4 +11,10 @@
   boot.kernelPackages = pkgs.linuxPackages;
 
   services.zfs.autoScrub.enable = true;
+
+  # Opt-in per dataset: `zfs set com.sun:auto-snapshot=true <dataset>`.
+  services.zfs.autoSnapshot = {
+    enable = true;
+    flags = "-k -p --utc";
+  };
 }

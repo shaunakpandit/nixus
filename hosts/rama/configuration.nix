@@ -1,4 +1,17 @@
-_: {
+let
+  # nofail: a dead disk must not keep DNS (pihole) from booting. nofail also drops the
+  # ordering before local-fs.target, so restore it: tmpfiles and services see the dataset, not the empty dir.
+  dataset = device: {
+    inherit device;
+    fsType = "zfs";
+    options = [
+      "zfsutil"
+      "nofail"
+      "x-systemd.before=local-fs.target"
+    ];
+  };
+in
+{
   imports = [
     ./variables.nix
     ./hardware-configuration.nix
@@ -6,6 +19,8 @@ _: {
     ../../system/nvidiaLegacy.nix
     ../../system/rex.nix
     ../../system/zfs.nix
+    ../../system/nixarr.nix
+    ../../system/nas.nix
     ../../containers/unbound.nix
     ../../containers/pihole.nix
     ../../containers/glance-remote.nix
@@ -19,16 +34,11 @@ _: {
   #     -O xattr=sa -O acltype=posixacl -O dnodesize=auto -O mountpoint=none \
   #     tank /dev/disk/by-id/ata-ST6000NM0115-1YZ110_ZAD26M5G
   #   zfs create -o recordsize=1M -o mountpoint=/data/media tank/media
+  #   zfs set com.sun:auto-snapshot=false tank
+  #   zfs create -o compression=zstd -o com.sun:auto-snapshot=true -o mountpoint=/data/documents tank/documents
   # Add redundancy later with `zpool attach tank ata-ST6000NM0115-1YZ110_ZAD26M5G <new disk>`.
-  # nofail: a dead disk must not keep DNS (pihole) from booting.
-  fileSystems."/data/media" = {
-    device = "tank/media";
-    fsType = "zfs";
-    options = [
-      "zfsutil"
-      "nofail"
-    ];
-  };
+  fileSystems."/data/media" = dataset "tank/media";
+  fileSystems."/data/documents" = dataset "tank/documents";
 
   # DHCP hands out rama itself, so without a fallback docker can't resolve the
   # registry to pull pihole while pihole is down. Port 53 refuses when pihole
