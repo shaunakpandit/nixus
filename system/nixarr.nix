@@ -10,7 +10,7 @@ let
     name = "qBittorrent";
     implementation = "QBittorrent";
     fields = {
-      host = "192.168.15.1";
+      host = config.vpnNamespaces.wg.namespaceAddress;
       port = config.nixarr.qbittorrent.qui.internalPort;
     }
     // category;
@@ -20,7 +20,10 @@ let
   localAuth.settings.auth.required = "DisabledForLocalAddresses";
 in
 {
-  imports = [ inputs.nixarr.nixosModules.default ];
+  imports = [
+    inputs.nixarr.nixosModules.default
+    ./nixarrSync.nix
+  ];
 
   # wg.conf holds the WireGuard private key; a plain `cp` left it world-readable.
   systemd.tmpfiles.rules = [
@@ -51,7 +54,7 @@ in
     };
 
     # Only the torrent client goes through the VPN; the arrs get rate-limited by indexers behind it.
-    # The qui WebUI on :5252 asks for an account on first visit.
+    # nixarrSync.nix creates the qui WebUI's (:5252) account and its qBittorrent connection.
     qbittorrent = enabled // {
       vpn.enable = true;
     };
@@ -60,6 +63,8 @@ in
     plex = enabled;
 
     # Public trackers only. List available names: sudo nixarr show-prowlarr-schemas indexer | jq '.[].sort_name'
+    # Pirate Bay and LimeTorrents return nothing in Radarr's movie categories, so Prowlarr never syncs
+    # them there; Knaben (a search aggregator) is Radarr's real source, as YTS is always rejected as LQ.
     prowlarr = enabled // {
       settings-sync = {
         enable-nixarr-apps = true;
@@ -68,6 +73,7 @@ in
           "yts"
           "nyaa si"
           "limetorrents"
+          "knaben"
         ];
       };
     };
@@ -79,19 +85,13 @@ in
       settings-sync.downloadClients = [ (qbittorrent { movieCategory = "radarr"; }) ];
     };
 
-    # Lidarr has no settings-sync. One-time, in the UI (:8686):
-    #   Settings > Download Clients > + qBittorrent: host 192.168.15.1, port 8085, category lidarr
-    #   Settings > Media Management > Root Folders > + /data/media/library/music/flacs, Quality Profile "Lossless" (FLAC minimum)
+    # Lidarr's download client and root folders are in nixarrSync.nix: nixarr has no settings-sync for it.
     lidarr = enabled;
 
-    bazarr = enabled // {
-      settings-sync = {
-        sonarr.enable = true;
-        radarr.enable = true;
-      };
-    };
+    # Not nixarr's bazarr settings-sync: it never actually links Sonarr/Radarr (see nixarrSync.nix).
+    bazarr = enabled;
 
-    # Pick each profile as the default in Seerr's Sonarr/Radarr server settings.
+    # One-time: sign in with Plex at :5055. nixarrSync.nix then adds Sonarr and Radarr.
     seerr = enabled;
 
     # TRaSH guide profiles. Sonarr: 2160p preferred, 1080p fallback. Radarr: 2160p only.
