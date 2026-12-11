@@ -1,17 +1,34 @@
-{ pkgs, ... }:
-{
+_: {
   imports = [
     ./variables.nix
     ./hardware-configuration.nix
     ../../system/profiles/server.nix
     ../../system/nvidiaLegacy.nix
     ../../system/rex.nix
+    ../../system/zfs.nix
     ../../containers/unbound.nix
     ../../containers/pihole.nix
     ../../containers/glance-remote.nix
   ];
 
-  boot.kernelPackages = pkgs.linuxPackages_latest;
+  # ZFS refuses to import a pool last used by another hostId; from /etc/machine-id.
+  networking.hostId = "fa16950e";
+
+  # The 6TB HDD; the 500GB SSD (root) is not part of it. Created once with:
+  #   zpool create -o ashift=12 -o autoexpand=on -O compression=lz4 -O atime=off \
+  #     -O xattr=sa -O acltype=posixacl -O dnodesize=auto -O mountpoint=none \
+  #     tank /dev/disk/by-id/ata-ST6000NM0115-1YZ110_ZAD26M5G
+  #   zfs create -o recordsize=1M -o mountpoint=/data/media tank/media
+  # Add redundancy later with `zpool attach tank ata-ST6000NM0115-1YZ110_ZAD26M5G <new disk>`.
+  # nofail: a dead disk must not keep DNS (pihole) from booting.
+  fileSystems."/data/media" = {
+    device = "tank/media";
+    fsType = "zfs";
+    options = [
+      "zfsutil"
+      "nofail"
+    ];
+  };
 
   # DHCP hands out rama itself, so without a fallback docker can't resolve the
   # registry to pull pihole while pihole is down. Port 53 refuses when pihole
