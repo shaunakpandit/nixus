@@ -7,6 +7,7 @@
     ../../system/nvidiaLegacy.nix
     ../../system/mtp.nix
     ../../system/claudebox.nix
+    ../../system/rex.nix
     # ../../containers/portainer.nix
     ../../containers/openwebui.nix
     ../../containers/plex.nix

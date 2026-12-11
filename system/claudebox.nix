@@ -40,7 +40,8 @@
 # 5. Browser: ssh -L 5900:localhost:5900 claudebox, open a VNC viewer on localhost:5900,
 #    and sign in to claude.ai in the Claude extension (same account as step 4). Also sign in to any sites Claude should use.
 #
-# Use: ssh claudebox (or ssh claude@<name> over tailscale), tmux, claude (aliased to --dangerously-skip-permissions)
+# Use: ssh claudebox (or ssh claude@<name> over tailscale), tmux, claude (aliased to --dangerously-skip-permissions),
+#   or the Rex app's Add Remote Host with http://<name>:7297.
 #
 # Persistence: the guest root is rebuilt from this file on every boot. Images in /var/lib/microvms/<name>/ on thoth keep:
 #   home.img     /home: repos, ~/.claude (login, sessions), ~/.config/gh (token)
@@ -220,6 +221,9 @@ let
         "--accept-dns=false"
       ];
     };
+    # Rex server (as in system/rex.nix); inbound only, so the VM still can't reach the tailnet.
+    users.users.claude.linger = true;
+    networking.firewall.interfaces."tailscale0".allowedTCPPorts = [ 7297 ];
 
     environment.shellAliases.claude = "claude --dangerously-skip-permissions --chrome";
     # Ponytail plugin, status line and effort shared with the hosts.
@@ -241,7 +245,14 @@ let
           ../home/shell/claudeCodeBase.nix
           ../home/shell/tmux.nix
           ../home/nvim
+          ../home/rex.nix
         ];
+        services.rex = {
+          enable = true;
+          extraListen = [ "tailnet://:7297" ];
+          # A tagged node has no owner, so Rex's default owner-only rule would admit nobody; the tailnet policy limits callers to members.
+          extraArgs = [ "--tailnet-allow-identified" ];
+        };
         # Lets home.shellAliases (tm, tmm, tmn) reach the login shell.
         programs.bash.enable = true;
         # Claude owns ~/.claude here and writes settings.json itself, which blocks a read-only symlink; merge into it instead.
