@@ -16,6 +16,7 @@
     ../../system/gaming/performance.nix
     ../../system/gaming/starcitizen.nix
     ../../system/protondrive.nix
+    ../../system/ramaShares.nix
     ../../system/openrgb.nix
   ];
 

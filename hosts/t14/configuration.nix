@@ -15,6 +15,7 @@
     ../../system/gaming
     ../../system/sops.nix
     ../../system/protondrive.nix
+    ../../system/ramaShares.nix
   ];
 
   # TODO: set as 'pkgs.linuxPackages_latest;' on first build
