@@ -5,6 +5,7 @@
     ./hardware-configuration.nix
     ../../system/profiles/server.nix
     ../../system/nvidiaLegacy.nix
+    ../../system/rex.nix
     ../../containers/unbound.nix
     ../../containers/pihole.nix
     ../../containers/glance-remote.nix
