@@ -189,7 +189,8 @@ let
     };
 
     networking.hostName = name;
-    networking.enableIPv6 = false;
+    # IPv6 stays on so tailscale0 gets its tailnet IPv6 address, which Rex's tailnet listener binds (it fails to start without it).
+    # The guest still has no IPv6 path out: thoth drops all IPv6 from the tap (see rules above).
     systemd.network = {
       enable = true;
       networks."20-lan" = {
