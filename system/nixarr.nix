@@ -60,25 +60,16 @@ in
     "mp3s"
   ];
 
-  # SABnzbd's API key and Usenet logins, one-time: sudo install -m 600 /dev/stdin /data/.secret/usenet.ini,
-  # with a server block per provider from its dashboard. Lower priority is tried first; the rest only fill
-  # missing articles. Pinning api_key here means nixarr's sabnzbd-api never reads a not-yet-generated one.
+  # SABnzbd's API key and Usenet logins, one-time: sudo install -m 600 /dev/stdin /data/.secret/usenet.ini.
+  # Pinning api_key here means nixarr's sabnzbd-api never reads a not-yet-generated one. The servers themselves
+  # are below; this file only adds each one's login, merged in by name. sabnzbd won't start until it exists.
   #   [misc]
   #   api_key = <output of: tr -dc a-f0-9 </dev/urandom | head -c 32>
   #   [servers]
   #   [[newshosting]]
-  #   name = newshosting
-  #   host = news.newshosting.com
-  #   port = 563
-  #   ssl = 1
-  #   connections = <plan limit>
-  #   priority = 0
   #   username = ...
   #   password = ...
-  #   [[frugal]]         same keys, host = news.frugalusenet.com, priority = 1
-  #   [[frugal-bonus]]   host = bonus.frugalusenet.com, priority = 2
-  #   [[blocknews]]      host = usnews.blocknews.net, priority = 3 (the block: only what the others miss)
-  # sabnzbd won't start until the file exists.
+  #   (and the same for frugal, frugal-bonus, blocknews)
   services = {
     prowlarr = localAuth;
     sonarr = localAuth;
@@ -86,10 +77,49 @@ in
     lidarr = localAuth;
     sabnzbd = {
       secretFiles = [ (credential "sabnzbd" "usenet") ];
-      settings.categories = lib.genAttrs [ "sonarr" "radarr" "lidarr" ] (name: {
-        inherit name;
-        dir = "${config.nixarr.mediaDir}/usenet/${name}";
-      });
+      settings = {
+        categories = lib.genAttrs [ "sonarr" "radarr" "lidarr" ] (name: {
+          inherit name;
+          dir = "${config.nixarr.mediaDir}/usenet/${name}";
+        });
+        # Lower priority is tried first; the rest only fill missing articles. Connections are each plan's limit.
+        servers =
+          lib.mapAttrs
+            (
+              name: server:
+              {
+                inherit name;
+                displayname = name;
+                expire_date = ""; # The default (null) is written as "None", which SABnzbd warns about daily.
+              }
+              // server
+            )
+            {
+              newshosting = {
+                host = "news.newshosting.com";
+                connections = 50;
+              };
+              frugal = {
+                host = "news.frugalusenet.com";
+                connections = 30;
+                priority = 1;
+              };
+              frugal-bonus = {
+                host = "bonus.frugalusenet.com";
+                connections = 10;
+                priority = 2;
+              };
+              # The block: only what the others miss. Off while it refuses every login ("502 Access denied to your
+              # node or block quota exceeded"): SABnzbd keeps a refusing server active and holds each article the
+              # others lack for it, so every job stalled at 99%. Re-enable once its portal shows an active block.
+              blocknews = {
+                host = "usnews.blocknews.net";
+                connections = 10;
+                priority = 3;
+                enable = false;
+              };
+            };
+      };
     };
   };
   users.users = lib.genAttrs [ "sonarr" "radarr" ] (_: {
