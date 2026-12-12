@@ -108,7 +108,7 @@ let
         api lidarr GET /downloadclient/schema \
           | jq --arg implementation "$1" --arg name "$2" --argjson values "$3" \
               '.[] | select(.implementation == $implementation) | .name = $name | .enable = true
-               | .fields |= map(if $values | has(.name) then .value = $values[.name] else . end)' \
+               | .fields |= map(.name as $field | if $values | has($field) then .value = $values[$field] else . end)' \
           | api lidarr POST /downloadclient --data @- >/dev/null
       fi
     }
@@ -164,17 +164,26 @@ let
         # The profiles come from recyclarr, whose first run is on its daily timer.
         if [ -z "$profile" ]; then
           echo "seerr: $1 has no '$4' profile yet; run recyclarr, then restart this service" >&2
-        elif seerr_api GET "/settings/$1" | jq -e 'length == 0' >/dev/null; then
-          jq -n --arg app "$1" --argjson port "$2" --arg key "$(cat "$secrets/$1.api-key")" \
-            --arg root "$3" --argjson profile "$profile" --arg profileName "$4" --argjson extra "$5" \
-            '{name: ($app | (.[0:1] | ascii_upcase) + .[1:]), hostname: "127.0.0.1", port: $port, apiKey: $key,
-              useSsl: false, baseUrl: "", activeProfileId: $profile, activeProfileName: $profileName,
-              activeDirectory: $root, is4k: false, isDefault: true, externalUrl: "", syncEnabled: true,
-              preventSearch: false, tags: []} + $extra' \
-            | seerr_api POST "/settings/$1" --data @- >/dev/null
+        else
+          local existing
+          existing=$(seerr_api GET "/settings/$1")
+          if jq -e 'length == 0' <<< "$existing" >/dev/null; then
+            jq -n --arg app "$1" --argjson port "$2" --arg key "$(cat "$secrets/$1.api-key")" \
+              --arg root "$3" --argjson profile "$profile" --arg profileName "$4" --argjson extra "$5" \
+              '{name: ($app | (.[0:1] | ascii_upcase) + .[1:]), hostname: "127.0.0.1", port: $port, apiKey: $key,
+                useSsl: false, baseUrl: "", activeProfileId: $profile, activeProfileName: $profileName,
+                activeDirectory: $root, is4k: false, isDefault: true, externalUrl: "", syncEnabled: true,
+                preventSearch: false, tags: []} + $extra' \
+              | seerr_api POST "/settings/$1" --data @- >/dev/null
+          # A profile switch here must reach the server Seerr already has, or its requests keep the old one.
+          elif jq -e --argjson profile "$profile" '.[0].activeProfileId != $profile' <<< "$existing" >/dev/null; then
+            jq --argjson profile "$profile" --arg profileName "$4" \
+              '.[0] | .activeProfileId = $profile | .activeProfileName = $profileName' <<< "$existing" \
+              | seerr_api PUT "/settings/$1/$(jq '.[0].id' <<< "$existing")" --data @- >/dev/null
+          fi
         fi
       }
-      seerr_server radarr ${toString config.nixarr.radarr.port} ${library}/movies "UHD Bluray + WEB" \
+      seerr_server radarr ${toString config.nixarr.radarr.port} ${library}/movies "WEB 2160p" \
         '{"minimumAvailability":"released"}'
       seerr_server sonarr ${toString config.nixarr.sonarr.port} ${library}/shows "WEB-2160p (Combined)" \
         '{"seriesType":"standard","animeSeriesType":"anime","enableSeasonFolders":true,"activeAnimeProfileId":null}'

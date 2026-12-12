@@ -60,16 +60,11 @@ in
     "mp3s"
   ];
 
-  services.prowlarr = localAuth;
-  services.sonarr = localAuth;
-  services.radarr = localAuth;
-  services.lidarr = localAuth;
-
   # SABnzbd's API key and Usenet logins, one-time: sudo install -m 600 /dev/stdin /data/.secret/usenet.ini,
   # with a server block per provider from its dashboard. Lower priority is tried first; the rest only fill
   # missing articles. Pinning api_key here means nixarr's sabnzbd-api never reads a not-yet-generated one.
   #   [misc]
-  #   api_key = <output of: openssl rand -hex 16>
+  #   api_key = <output of: tr -dc a-f0-9 </dev/urandom | head -c 32>
   #   [servers]
   #   [[newshosting]]
   #   name = newshosting
@@ -84,15 +79,22 @@ in
   #   [[frugal-bonus]]   host = bonus.frugalusenet.com, priority = 2
   #   [[blocknews]]      host = usnews.blocknews.net, priority = 3 (the block: only what the others miss)
   # sabnzbd won't start until the file exists.
-  services.sabnzbd = {
-    secretFiles = [ (credential "sabnzbd" "usenet") ];
-    settings.categories = lib.genAttrs [ "sonarr" "radarr" "lidarr" ] (name: {
-      inherit name;
-      dir = "${config.nixarr.mediaDir}/usenet/${name}";
-    });
+  services = {
+    prowlarr = localAuth;
+    sonarr = localAuth;
+    radarr = localAuth;
+    lidarr = localAuth;
+    sabnzbd = {
+      secretFiles = [ (credential "sabnzbd" "usenet") ];
+      settings.categories = lib.genAttrs [ "sonarr" "radarr" "lidarr" ] (name: {
+        inherit name;
+        dir = "${config.nixarr.mediaDir}/usenet/${name}";
+      });
+    };
   };
-  users.users.sonarr.extraGroups = [ "sabnzbd-api" ];
-  users.users.radarr.extraGroups = [ "sabnzbd-api" ];
+  users.users = lib.genAttrs [ "sonarr" "radarr" ] (_: {
+    extraGroups = [ "sabnzbd-api" ];
+  });
   systemd.services = {
     sabnzbd.serviceConfig.LoadCredential = [ "usenet:/data/.secret/usenet.ini" ];
 
@@ -174,7 +176,8 @@ in
     # One-time: sign in with Plex at :5055. nixarrSync.nix then adds Sonarr and Radarr.
     seerr = enabled;
 
-    # TRaSH guide profiles. Sonarr: 2160p preferred, 1080p fallback. Radarr: 2160p only.
+    # TRaSH guide profiles. Sonarr: 2160p preferred, 1080p fallback. Radarr: 2160p WEB-DL only, as disc releases
+    # run 50-90 GB; movies added under the old "UHD Bluray + WEB" profile keep it, as recyclarr never deletes one.
     recyclarr = {
       enable = true;
       configuration = {
@@ -195,7 +198,7 @@ in
           quality_definition.type = "movie";
           quality_profiles = [
             {
-              trash_id = "64fb5f9858489bdac2af690e27c8f42f"; # UHD Bluray + WEB
+              trash_id = "0537bd27bcf8da604f30a862343b1742"; # WEB 2160p
               reset_unmatched_scores.enabled = true;
             }
           ];
