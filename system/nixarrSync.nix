@@ -1,5 +1,5 @@
 # What nixarr's settings-sync doesn't cover, applied on every boot through the apps' local APIs:
-# logins, root folders, Lidarr's download clients, Bazarr, qui, and Seerr's Sonarr/Radarr servers.
+# logins, root folders, Lidarr's download clients and track naming, Bazarr, qui, and Seerr's Sonarr/Radarr servers.
 # Every step checks before it writes, so reruns change nothing.
 #
 # Logins come from a root-only file outside the repo, two lines: username, then password. One-time:
@@ -117,6 +117,13 @@ let
       '{"host":"${qbittorrentHost}","port":${toString qbittorrentPort},"musicCategory":"lidarr"}'
     ensure_download_client Sabnzbd SABnzbd "$(jq -n --arg key "$(cat "$secrets/sabnzbd.api-key")" \
       '{host: "127.0.0.1", port: ${toString config.nixarr.sabnzbd.guiPort}, apiKey: $key, musicCategory: "lidarr"}')"
+
+    # Lidarr ships with renaming off, which skips its track format (album folder included) and drops every
+    # track loose in the artist folder, so Plex merges an artist's albums into one.
+    naming=$(api lidarr GET /config/naming)
+    if jq -e '.renameTracks | not' <<< "$naming" >/dev/null; then
+      jq '.renameTracks = true' <<< "$naming" | api lidarr PUT "/config/naming/$(jq .id <<< "$naming")" --data @- >/dev/null
+    fi
 
     # nixarr's bazarr settings-sync posts JSON, which Bazarr ignores (it reads form fields), so it never links.
     bazarr() {
