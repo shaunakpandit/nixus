@@ -1,5 +1,5 @@
 # What nixarr's settings-sync doesn't cover, applied on every boot through the apps' local APIs:
-# logins, root folders, Lidarr's download client, Bazarr, qui, and Seerr's Sonarr/Radarr servers.
+# logins, root folders, Lidarr's download clients, Bazarr, qui, and Seerr's Sonarr/Radarr servers.
 # Every step checks before it writes, so reruns change nothing.
 #
 # Logins come from a root-only file outside the repo, two lines: username, then password. One-time:
@@ -102,15 +102,21 @@ let
           defaultMonitorOption: "all", defaultNewItemMonitorOption: "all", defaultTags: []}' <<< "$folder")"
     done
 
-    # nixarr has no settings-sync for Lidarr; qBittorrent's WebUI whitelists the VPN bridge, so no password.
-    if ! api lidarr GET /downloadclient | jq -e 'any(.[]; .implementation == "QBittorrent")' >/dev/null; then
-      api lidarr GET /downloadclient/schema \
-        | jq '.[] | select(.implementation == "QBittorrent") | .name = "qBittorrent" | .enable = true
-              | .fields |= map(if .name == "host" then .value = "${qbittorrentHost}"
-                               elif .name == "port" then .value = ${toString qbittorrentPort}
-                               elif .name == "musicCategory" then .value = "lidarr" else . end)' \
-        | api lidarr POST /downloadclient --data @- >/dev/null
-    fi
+    # nixarr has no settings-sync for Lidarr.
+    ensure_download_client() { # <implementation> <name> <json object of field values>
+      if ! api lidarr GET /downloadclient | jq -e --arg implementation "$1" 'any(.[]; .implementation == $implementation)' >/dev/null; then
+        api lidarr GET /downloadclient/schema \
+          | jq --arg implementation "$1" --arg name "$2" --argjson values "$3" \
+              '.[] | select(.implementation == $implementation) | .name = $name | .enable = true
+               | .fields |= map(if $values | has(.name) then .value = $values[.name] else . end)' \
+          | api lidarr POST /downloadclient --data @- >/dev/null
+      fi
+    }
+    # qBittorrent's WebUI whitelists the VPN bridge, so no password.
+    ensure_download_client QBittorrent qBittorrent \
+      '{"host":"${qbittorrentHost}","port":${toString qbittorrentPort},"musicCategory":"lidarr"}'
+    ensure_download_client Sabnzbd SABnzbd "$(jq -n --arg key "$(cat "$secrets/sabnzbd.api-key")" \
+      '{host: "127.0.0.1", port: ${toString config.nixarr.sabnzbd.guiPort}, apiKey: $key, musicCategory: "lidarr"}')"
 
     # nixarr's bazarr settings-sync posts JSON, which Bazarr ignores (it reads form fields), so it never links.
     bazarr() {
@@ -200,10 +206,18 @@ let
     fi
   '';
 
-  waitsFor = map (app: "${app}-api.service") (apps ++ [ "bazarr" ]) ++ [
-    "qui.service"
-    "seerr.service"
-  ];
+  waitsFor =
+    map (app: "${app}-api.service") (
+      apps
+      ++ [
+        "bazarr"
+        "sabnzbd"
+      ]
+    )
+    ++ [
+      "qui.service"
+      "seerr.service"
+    ];
 in
 {
   systemd.tmpfiles.rules = [ "z /data/.secret/nixarr-login 0600 root root -" ];

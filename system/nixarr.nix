@@ -1,4 +1,9 @@
-{ config, inputs, ... }:
+{
+  config,
+  inputs,
+  lib,
+  ...
+}:
 let
   enabled = {
     enable = true;
@@ -15,6 +20,25 @@ let
     }
     // category;
   };
+
+  # nixarr's sabnzbd-api service extracts this key; the sync services read it through the sabnzbd-api group.
+  sabnzbd = category: {
+    name = "SABnzbd";
+    implementation = "Sabnzbd";
+    fields = {
+      host = "127.0.0.1";
+      port = config.nixarr.sabnzbd.guiPort;
+      apiKey.secret = "${config.nixarr.stateDir}/secrets/sabnzbd.api-key";
+    }
+    // category;
+  };
+
+  # Root-only secrets reach the services that run as their own users through systemd credentials.
+  credential = unit: name: "/run/credentials/${unit}.service/${name}";
+  indexerKeys = [
+    "nzbgeek"
+    "nzbfinder"
+  ];
 
   # settings-sync talks to the arr APIs over localhost.
   localAuth.settings.auth.required = "DisabledForLocalAddresses";
@@ -41,6 +65,47 @@ in
   services.radarr = localAuth;
   services.lidarr = localAuth;
 
+  # SABnzbd's API key and Usenet logins, one-time: sudo install -m 600 /dev/stdin /data/.secret/usenet.ini,
+  # with a server block per provider from its dashboard. Lower priority is tried first; the rest only fill
+  # missing articles. Pinning api_key here means nixarr's sabnzbd-api never reads a not-yet-generated one.
+  #   [misc]
+  #   api_key = <output of: openssl rand -hex 16>
+  #   [servers]
+  #   [[newshosting]]
+  #   name = newshosting
+  #   host = news.newshosting.com
+  #   port = 563
+  #   ssl = 1
+  #   connections = <plan limit>
+  #   priority = 0
+  #   username = ...
+  #   password = ...
+  #   [[frugal]]         same keys, host = news.frugalusenet.com, priority = 1
+  #   [[frugal-bonus]]   host = bonus.frugalusenet.com, priority = 2
+  #   [[blocknews]]      host = usnews.blocknews.net, priority = 3 (the block: only what the others miss)
+  # sabnzbd won't start until the file exists.
+  services.sabnzbd = {
+    secretFiles = [ (credential "sabnzbd" "usenet") ];
+    settings.categories = lib.genAttrs [ "sonarr" "radarr" "lidarr" ] (name: {
+      inherit name;
+      dir = "${config.nixarr.mediaDir}/usenet/${name}";
+    });
+  };
+  users.users.sonarr.extraGroups = [ "sabnzbd-api" ];
+  users.users.radarr.extraGroups = [ "sabnzbd-api" ];
+  systemd.services = {
+    sabnzbd.serviceConfig.LoadCredential = [ "usenet:/data/.secret/usenet.ini" ];
+
+    # Indexer API keys, one-time per indexer: sudo install -m 600 /dev/stdin /data/.secret/nzbgeek.api-key <<< '<key>'
+    prowlarr-sync-config.serviceConfig.LoadCredential = map (
+      name: "${name}:/data/.secret/${name}.api-key"
+    ) indexerKeys;
+  }
+  // lib.genAttrs [ "sonarr-sync-config" "radarr-sync-config" ] (_: {
+    after = [ "sabnzbd-api.service" ];
+    wants = [ "sabnzbd-api.service" ];
+  });
+
   nixarr = {
     enable = true;
     mediaUsers = [ config.var.username ];
@@ -62,30 +127,45 @@ in
     # LAN and tailnet. Keep Plex "Remote Access" off in its settings so it isn't exposed to the internet.
     plex = enabled;
 
-    # Public trackers only. List available names: sudo nixarr show-prowlarr-schemas indexer | jq '.[].sort_name'
+    # Usenet, outside the VPN: it's TLS to the provider and never uploads, so there's no swarm to hide from.
+    # The arrs' default delay profile already prefers Usenet over torrents.
+    sabnzbd = enabled;
+
+    # Public trackers plus the Usenet indexers. List names: sudo nixarr show-prowlarr-schemas indexer | jq '.[].sort_name'
     # Pirate Bay and LimeTorrents return nothing in Radarr's movie categories, so Prowlarr never syncs
     # them there; Knaben (a search aggregator) is Radarr's real source, as YTS is always rejected as LQ.
     prowlarr = enabled // {
       settings-sync = {
         enable-nixarr-apps = true;
-        indexers = map (sort_name: { inherit sort_name; }) [
-          "pirate bay"
-          "yts"
-          "nyaa si"
-          "limetorrents"
-          "knaben"
-        ];
+        indexers =
+          map (sort_name: { inherit sort_name; }) [
+            "pirate bay"
+            "yts"
+            "nyaa si"
+            "limetorrents"
+            "knaben"
+          ]
+          ++ map (sort_name: {
+            inherit sort_name;
+            fields.apiKey.secret = credential "prowlarr-sync-config" sort_name;
+          }) indexerKeys;
       };
     };
 
     sonarr = enabled // {
-      settings-sync.downloadClients = [ (qbittorrent { tvCategory = "sonarr"; }) ];
+      settings-sync.downloadClients = [
+        (qbittorrent { tvCategory = "sonarr"; })
+        (sabnzbd { tvCategory = "sonarr"; })
+      ];
     };
     radarr = enabled // {
-      settings-sync.downloadClients = [ (qbittorrent { movieCategory = "radarr"; }) ];
+      settings-sync.downloadClients = [
+        (qbittorrent { movieCategory = "radarr"; })
+        (sabnzbd { movieCategory = "radarr"; })
+      ];
     };
 
-    # Lidarr's download client and root folders are in nixarrSync.nix: nixarr has no settings-sync for it.
+    # Lidarr's download clients and root folders are in nixarrSync.nix: nixarr has no settings-sync for it.
     lidarr = enabled;
 
     # Not nixarr's bazarr settings-sync: it never actually links Sonarr/Radarr (see nixarrSync.nix).
