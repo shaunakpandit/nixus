@@ -21,6 +21,7 @@ in
     ../../system/rex.nix
     ../../system/zfs.nix
     ../../system/nixarr.nix
+    ../../system/plexIpv6.nix
     ../../system/nas.nix
     ../../containers/unbound.nix
     ../../containers/pihole.nix
