@@ -21,11 +21,6 @@ let
           name = "media";
           links = [
             {
-              name = "Plex";
-              url = "http://${thoth}:32400/web";
-              note = ":32400";
-            }
-            {
               name = "Grimmory";
               url = "http://${thoth}:6060";
               note = ":6060";

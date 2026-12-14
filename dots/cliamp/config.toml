@@ -64,5 +64,5 @@ theme = "Stylix"
 log_level = "info"
 
 [plex]
-url   = "http://192.168.4.28:32400"
+url   = "http://192.168.4.29:32400"
 token = "SVHhxmrBCUmSJcS2QtFx"
