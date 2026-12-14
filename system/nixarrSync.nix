@@ -123,7 +123,8 @@ let
       '{host: "127.0.0.1", port: ${toString config.nixarr.sabnzbd.guiPort}, apiKey: $key, musicCategory: "lidarr"}')"
     ${lib.optionalString config.services.slskd.enable ''
       # Soulseek through the Tubifarry plugin (slskd.nix), on the VPN bridge.
-      slskd_key=$(sed -n 's/^SLSKD_API_KEY=//p' ${config.services.slskd.environmentFile} 2>/dev/null || true)
+      # systemd ignores leading whitespace in env files, so allow it here too.
+      slskd_key=$(sed -n 's/^[[:space:]]*SLSKD_API_KEY=//p' ${config.services.slskd.environmentFile} 2>/dev/null || true)
       if [ -n "$slskd_key" ]; then
         slskd=$(jq -n --arg key "$slskd_key" \
           '{baseUrl: "http://${qbittorrentHost}:${toString config.services.slskd.settings.web.port}", apiKey: $key}')
@@ -199,9 +200,10 @@ let
                 preventSearch: false, tags: []} + $extra' \
               | seerr_api POST "/settings/$1" --data @- >/dev/null
           # A profile switch here must reach the server Seerr already has, or its requests keep the old one.
+          # Seerr's API schema marks id read-only and rejects a body carrying it (400).
           elif jq -e --argjson profile "$profile" '.[0].activeProfileId != $profile' <<< "$existing" >/dev/null; then
             jq --argjson profile "$profile" --arg profileName "$4" \
-              '.[0] | .activeProfileId = $profile | .activeProfileName = $profileName' <<< "$existing" \
+              '.[0] | del(.id) | .activeProfileId = $profile | .activeProfileName = $profileName' <<< "$existing" \
               | seerr_api PUT "/settings/$1/$(jq '.[0].id' <<< "$existing")" --data @- >/dev/null
           fi
         fi
