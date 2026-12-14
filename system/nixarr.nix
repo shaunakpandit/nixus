@@ -44,6 +44,61 @@ let
   # settings-sync talks to the arr APIs over localhost.
   localAuth.settings.auth.required = "DisabledForLocalAddresses";
 
+  # Never media, and how malware rides in from public indexers: a "movie" that is setup.exe, a .lnk, a script, or a
+  # disc image hiding one. Both qBittorrent and SABnzbd refuse these.
+  blockedExtensions = [
+    # Windows executables, installers, and shortcuts
+    "exe"
+    "com"
+    "scr"
+    "pif"
+    "msi"
+    "msp"
+    "msc"
+    "cpl"
+    "dll"
+    "sys"
+    "lnk"
+    "url"
+    "scf"
+    "inf"
+    "hta"
+    "chm"
+    "gadget"
+    "application"
+    # Scripts
+    "bat"
+    "cmd"
+    "ps1"
+    "psm1"
+    "vbs"
+    "vbe"
+    "js"
+    "jse"
+    "wsf"
+    "wsh"
+    "reg"
+    "jar"
+    "py"
+    "pl"
+    "sh"
+    # Other platforms' executables and packages
+    "apk"
+    "app"
+    "dmg"
+    "pkg"
+    "deb"
+    "rpm"
+    "run"
+    "bin"
+    "appimage"
+    # Disc and VM images, which can carry any of the above (and the arrs can't import)
+    "iso"
+    "img"
+    "vhd"
+    "vhdx"
+  ];
+
   # Custom formats of our own, which recyclarr syncs beside TRaSH's, each scored to reject.
   customFormat = name: specification: {
     trash_id = builtins.hashString "md5" name;
@@ -154,6 +209,13 @@ in
     sabnzbd = {
       secretFiles = [ (credential "sabnzbd" "usenet") ];
       settings = {
+        # Abort (2) a job with a blocked file, even one inside a RAR, so the arrs blocklist it and grab another
+        # release; pausing (1) would leave it stuck. Same for a passworded RAR, the usual "codec.exe" bait.
+        misc = {
+          unwanted_extensions = blockedExtensions;
+          action_on_unwanted_extensions = 2;
+          pause_on_pwrar = 2;
+        };
         categories = lib.genAttrs [ "sonarr" "radarr" "lidarr" ] (name: {
           inherit name;
           dir = "${config.nixarr.mediaDir}/usenet/${name}";
@@ -204,6 +266,11 @@ in
     qbittorrent.serverConfig.BitTorrent = {
       "Session\\GlobalMaxRatio" = lib.mkForce 0;
       "Session\\GlobalMaxSeedingMinutes" = 0;
+      # Files matching these are set to "do not download". qBittorrent reads a comma-separated value as its list.
+      ExcludedFileNamesEnabled = true;
+      "Session\\ExcludedFileNames" = lib.concatMapStringsSep ", " (
+        extension: "*.${extension}"
+      ) blockedExtensions;
     };
   };
   users.users = lib.genAttrs [ "sonarr" "radarr" ] (_: {
