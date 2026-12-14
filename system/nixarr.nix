@@ -2,6 +2,7 @@
   config,
   inputs,
   lib,
+  pkgs,
   ...
 }:
 let
@@ -42,6 +43,73 @@ let
 
   # settings-sync talks to the arr APIs over localhost.
   localAuth.settings.auth.required = "DisabledForLocalAddresses";
+
+  # Custom formats of our own, which recyclarr syncs beside TRaSH's. The arrs read a release's languages from its
+  # title: "iTA-ENG" parses as Italian + English, but "DUAL" and "MULTi" parse as nothing, so each needs a format.
+  ownFormats =
+    lib.mapAttrsToList
+      (name: specification: {
+        trash_id = builtins.hashString "md5" name;
+        inherit name;
+        specifications = [
+          (
+            {
+              inherit name;
+              negate = false;
+              required = false;
+            }
+            // specification
+          )
+        ];
+      })
+      {
+        # Any language besides the original (-2): an English film's Italian or Portuguese dub track.
+        "Foreign Dub" = {
+          implementation = "LanguageSpecification";
+          fields = {
+            value = -2;
+            exceptLanguage = true;
+          };
+        };
+        "Dual Audio" = {
+          implementation = "ReleaseTitleSpecification";
+          fields.value = ''\b(dual|multi)\b(?![ ._-]?subs?)'';
+        };
+      };
+  recyclarrSettings = pkgs.writeText "recyclarr-settings.yml" (
+    builtins.toJSON {
+      resource_providers =
+        map
+          (service: {
+            name = "nixus-${service}";
+            type = "custom-formats";
+            path = pkgs.linkFarm "recyclarr-formats" (
+              map (format: {
+                name = "${format.trash_id}.json";
+                path = builtins.toFile "${format.trash_id}.json" (builtins.toJSON format);
+              }) ownFormats
+            );
+            inherit service;
+          })
+          [
+            "radarr"
+            "sonarr"
+          ];
+    }
+  );
+  # English films in English only, foreign ones in their original language: reject a release missing the
+  # original language (TRaSH's "Language: Not Original", whose id differs per app) or carrying any other.
+  originalLanguageOnly = notOriginal: profile: [
+    {
+      trash_ids = [ notOriginal ] ++ map (format: format.trash_id) ownFormats;
+      assign_scores_to = [
+        {
+          name = profile;
+          score = -10000;
+        }
+      ];
+    }
+  ];
 in
 {
   imports = [
@@ -58,7 +126,9 @@ in
   ++ map (format: "d ${config.nixarr.mediaDir}/library/music/${format} 2775 root media -") [
     "flacs"
     "mp3s"
-  ];
+  ]
+  # recyclarr reads resource providers only from settings.yml in its config dir, not from --config.
+  ++ [ "L+ ${config.nixarr.recyclarr.stateDir}/settings.yml - - - - ${recyclarrSettings}" ];
 
   # SABnzbd's API key and Usenet logins, one-time: sudo install -m 600 /dev/stdin /data/.secret/usenet.ini.
   # Pinning api_key here means nixarr's sabnzbd-api never reads a not-yet-generated one. The servers themselves
@@ -221,6 +291,7 @@ in
               reset_unmatched_scores.enabled = true;
             }
           ];
+          custom_formats = originalLanguageOnly "ae575f95ab639ba5d15f663bf019e3e8" "WEB-2160p (Combined)";
         };
         radarr.movies = {
           base_url = "http://localhost:7878";
@@ -232,6 +303,7 @@ in
               reset_unmatched_scores.enabled = true;
             }
           ];
+          custom_formats = originalLanguageOnly "d6e9318c875905d6cfb5bee961afcea9" "WEB 2160p";
         };
       };
     };
