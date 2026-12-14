@@ -80,11 +80,21 @@ let
       [lidarr]=${apiBase "lidarr" "v1"}
       [prowlarr]=${apiBase "prowlarr" "v1"}
     )
+    # curl that, on an HTTP error, also prints the app's reply to stderr: a bare "400" hides the validation
+    # message (e.g. a field out of range), and callers often send the output to /dev/null.
+    request() {
+      local response
+      if ! response=$(curl --fail-with-body -sS "$@"); then
+        echo "$response" >&2
+        return 1
+      fi
+      printf '%s\n' "$response"
+    }
     # api <app> <method> <path> [curl args...]
     api() {
       local app=$1 method=$2 path=$3
       shift 3
-      curl -fsS -X "$method" -H "X-Api-Key: $(cat "$secrets/$app.api-key")" \
+      request -X "$method" -H "X-Api-Key: $(cat "$secrets/$app.api-key")" \
         -H 'Content-Type: application/json' "''${base[$app]}$path" "$@"
     }
     ensure_root_folder() { # <app> <json body with .path>
@@ -138,8 +148,8 @@ let
       if [ -n "$slskd_key" ]; then
         slskd=$(jq -n --arg key "$slskd_key" \
           '{baseUrl: "http://${qbittorrentHost}:${toString config.services.slskd.settings.web.port}", apiKey: $key}')
-        # Skip peers already holding 50+ queued requests: they answer "overwhelmed" or never start.
-        ensure_provider indexer SlskdIndexer Soulseek "$(jq -c '. + {maximumPeerQueueLength: 50}' <<< "$slskd")"
+        # Skip peers already holding 100+ queued requests: they answer "overwhelmed" or never start.
+        ensure_provider indexer SlskdIndexer Soulseek "$(jq -c '. + {maximumPeerQueueLength: 100}' <<< "$slskd")"
         # Fail a release stuck in a peer's queue (or stalled) for 2 hours, so Lidarr blocklists it and tries
         # another peer; unset, a peer that never sends holds the album forever.
         ensure_provider downloadclient SlskdClient Soulseek "$(jq -c '. + {timeout: 2}' <<< "$slskd")"
@@ -157,7 +167,7 @@ let
 
     # nixarr's bazarr settings-sync posts JSON, which Bazarr ignores (it reads form fields), so it never links.
     bazarr() {
-      curl -fsS -X POST -H "X-API-KEY: $(cat "$secrets/bazarr.api-key")" \
+      request -X POST -H "X-API-KEY: $(cat "$secrets/bazarr.api-key")" \
         http://127.0.0.1:${toString config.nixarr.bazarr.port}/api/system/settings "$@"
     }
     bazarr --data-urlencode settings-general-use_sonarr=true --data-urlencode settings-general-use_radarr=true \
@@ -191,7 +201,7 @@ let
       seerr_api() {
         local method=$1 path=$2
         shift 2
-        curl -fsS -X "$method" -H "X-Api-Key: $(jq -r .main.apiKey ${stateDir}/seerr/settings.json)" \
+        request -X "$method" -H "X-Api-Key: $(jq -r .main.apiKey ${stateDir}/seerr/settings.json)" \
           -H 'Content-Type: application/json' "$seerr$path" "$@"
       }
       # seerr_server <app> <port> <root folder> <quality profile> <extra json>
