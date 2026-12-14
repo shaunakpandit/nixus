@@ -197,12 +197,24 @@ in
             };
       };
     };
+
+    # Seed each torrent to ratio 0.2 or for 6 hours, whichever comes first. qBittorrent then stops it (its default
+    # share-limit action), which is what the arrs' "Remove Completed" waits for before deleting the torrent and its
+    # data. nixarr's -1 (seed forever) meant nothing was ever cleaned up.
+    qbittorrent.serverConfig.BitTorrent = {
+      "Session\\GlobalMaxRatio" = lib.mkForce 0.2;
+      "Session\\GlobalMaxSeedingMinutes" = 360;
+    };
   };
   users.users = lib.genAttrs [ "sonarr" "radarr" ] (_: {
     extraGroups = [ "sabnzbd-api" ];
   });
   systemd.services = {
     sabnzbd.serviceConfig.LoadCredential = [ "usenet:/data/.secret/usenet.ini" ];
+
+    # Group-writable downloads. With the default 644, fs.protected_hardlinks stops the arrs (group media, not the
+    # owner) from hardlinking an import, so they copy it and every seeding torrent is stored twice.
+    qbittorrent.serviceConfig.UMask = "0002";
 
     # Indexer API keys, one-time per indexer: sudo install -m 600 /dev/stdin /data/.secret/nzbgeek.api-key <<< '<key>'
     prowlarr-sync-config.serviceConfig.LoadCredential = map (
