@@ -4,6 +4,8 @@
   programs.zsh = {
     shellAliases = {
       sb = "cd ~/Documents/sandbox/";
+      # nixpkgs renames the binary so it doesn't clash with Boost.Build's b2
+      b2 = "backblaze-b2";
 
       # Thea run scripts
       dep = "composer clear-cache && composer install && npm cache clean --force && npm ci";
