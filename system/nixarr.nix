@@ -198,12 +198,12 @@ in
       };
     };
 
-    # Seed each torrent to ratio 0.2 or for 6 hours, whichever comes first. qBittorrent then stops it (its default
-    # share-limit action), which is what the arrs' "Remove Completed" waits for before deleting the torrent and its
-    # data. nixarr's -1 (seed forever) meant nothing was ever cleaned up.
+    # No seeding: qBittorrent stops each torrent as soon as it completes (its default share-limit action), which is
+    # what the arrs' "Remove Completed" waits for before deleting the torrent and its data once imported. nixarr's -1
+    # (seed forever) meant nothing was ever cleaned up. For some seeding later, e.g. ratio 0.2 or 360 minutes.
     qbittorrent.serverConfig.BitTorrent = {
-      "Session\\GlobalMaxRatio" = lib.mkForce 0.2;
-      "Session\\GlobalMaxSeedingMinutes" = 360;
+      "Session\\GlobalMaxRatio" = lib.mkForce 0;
+      "Session\\GlobalMaxSeedingMinutes" = 0;
     };
   };
   users.users = lib.genAttrs [ "sonarr" "radarr" ] (_: {
