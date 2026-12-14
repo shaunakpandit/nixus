@@ -2,6 +2,7 @@
   config,
   inputs,
   lib,
+  pkgs,
   ...
 }:
 let
@@ -42,6 +43,79 @@ let
 
   # settings-sync talks to the arr APIs over localhost.
   localAuth.settings.auth.required = "DisabledForLocalAddresses";
+
+  # Custom formats of our own, which recyclarr syncs beside TRaSH's, each scored to reject.
+  customFormat = name: specification: {
+    trash_id = builtins.hashString "md5" name;
+    inherit name;
+    specifications = [
+      (
+        {
+          inherit name;
+          negate = false;
+          required = false;
+        }
+        // specification
+      )
+    ];
+  };
+  # The arrs read a release's languages from its title: "iTA-ENG" parses as Italian + English, but "DUAL" and
+  # "MULTi" parse as nothing, so each needs a format.
+  languageFormats = [
+    # Any language besides the original (-2): an English film's Italian or Portuguese dub track.
+    (customFormat "Foreign Dub" {
+      implementation = "LanguageSpecification";
+      fields = {
+        value = -2;
+        exceptLanguage = true;
+      };
+    })
+    (customFormat "Dual Audio" {
+      implementation = "ReleaseTitleSpecification";
+      fields.value = ''\b(dual|multi)\b(?![ ._-]?subs?)'';
+    })
+  ];
+  ownFormats = {
+    # Quality definitions cap size per minute; this caps a whole movie. Not Sonarr: season packs run larger.
+    radarr = languageFormats ++ [
+      (customFormat "Over 40 GB" {
+        implementation = "SizeSpecification";
+        fields = {
+          min = 40;
+          max = 10000;
+        };
+      })
+    ];
+    sonarr = languageFormats;
+  };
+  recyclarrSettings = pkgs.writeText "recyclarr-settings.yml" (
+    builtins.toJSON {
+      resource_providers = lib.mapAttrsToList (service: formats: {
+        name = "nixus-${service}";
+        type = "custom-formats";
+        path = pkgs.linkFarm "recyclarr-${service}-formats" (
+          map (format: {
+            name = "${format.trash_id}.json";
+            path = builtins.toFile "${format.trash_id}.json" (builtins.toJSON format);
+          }) formats
+        );
+        inherit service;
+      }) ownFormats;
+    }
+  );
+  # English films in English only, foreign ones in their original language: reject a release missing the
+  # original language (TRaSH's "Language: Not Original", whose id differs per app) or matching our formats.
+  rejectedFormats = service: notOriginal: profile: [
+    {
+      trash_ids = [ notOriginal ] ++ map (format: format.trash_id) ownFormats.${service};
+      assign_scores_to = [
+        {
+          name = profile;
+          score = -10000;
+        }
+      ];
+    }
+  ];
 in
 {
   imports = [
@@ -58,7 +132,9 @@ in
   ++ map (format: "d ${config.nixarr.mediaDir}/library/music/${format} 2775 root media -") [
     "flacs"
     "mp3s"
-  ];
+  ]
+  # recyclarr reads resource providers only from settings.yml in its config dir, not from --config.
+  ++ [ "L+ ${config.nixarr.recyclarr.stateDir}/settings.yml - - - - ${recyclarrSettings}" ];
 
   # SABnzbd's API key and Usenet logins, one-time: sudo install -m 600 /dev/stdin /data/.secret/usenet.ini.
   # Pinning api_key here means nixarr's sabnzbd-api never reads a not-yet-generated one. The servers themselves
@@ -206,8 +282,8 @@ in
     # One-time: sign in with Plex at :5055. nixarrSync.nix then adds Sonarr and Radarr.
     seerr = enabled;
 
-    # TRaSH guide profiles. Sonarr: 2160p preferred, 1080p fallback. Radarr: 2160p WEB-DL only, as disc releases
-    # run 50-90 GB; movies added under the old "UHD Bluray + WEB" profile keep it, as recyclarr never deletes one.
+    # TRaSH guide profiles. Sonarr: 2160p preferred, 1080p fallback. Radarr: 2160p Bluray encodes (lossless Atmos)
+    # or WEB-DL, never remuxes, and nothing over 40 GB.
     recyclarr = {
       enable = true;
       configuration = {
@@ -221,6 +297,7 @@ in
               reset_unmatched_scores.enabled = true;
             }
           ];
+          custom_formats = rejectedFormats "sonarr" "ae575f95ab639ba5d15f663bf019e3e8" "WEB-2160p (Combined)";
         };
         radarr.movies = {
           base_url = "http://localhost:7878";
@@ -228,10 +305,11 @@ in
           quality_definition.type = "movie";
           quality_profiles = [
             {
-              trash_id = "0537bd27bcf8da604f30a862343b1742"; # WEB 2160p
+              trash_id = "64fb5f9858489bdac2af690e27c8f42f"; # UHD Bluray + WEB
               reset_unmatched_scores.enabled = true;
             }
           ];
+          custom_formats = rejectedFormats "radarr" "d6e9318c875905d6cfb5bee961afcea9" "UHD Bluray + WEB";
         };
       };
     };

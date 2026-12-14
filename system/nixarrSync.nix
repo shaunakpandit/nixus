@@ -208,7 +208,7 @@ let
           fi
         fi
       }
-      seerr_server radarr ${toString config.nixarr.radarr.port} ${library}/movies "WEB 2160p" \
+      seerr_server radarr ${toString config.nixarr.radarr.port} ${library}/movies "UHD Bluray + WEB" \
         '{"minimumAvailability":"released"}'
       seerr_server sonarr ${toString config.nixarr.sonarr.port} ${library}/shows "WEB-2160p (Combined)" \
         '{"seriesType":"standard","animeSeriesType":"anime","enableSeasonFolders":true,"activeAnimeProfileId":null}'
