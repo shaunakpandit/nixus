@@ -1,5 +1,6 @@
 # What nixarr's settings-sync doesn't cover, applied on every boot through the apps' local APIs:
-# logins, root folders, Lidarr's download clients and track naming, Bazarr, qui, and Seerr's Sonarr/Radarr servers.
+# logins, root folders, Lidarr's download clients (and Soulseek indexer) and track naming, Bazarr, qui, and Seerr's
+# Sonarr/Radarr servers.
 # Every step checks before it writes, so reruns change nothing.
 #
 # Logins come from a root-only file outside the repo, two lines: username, then password. One-time:
@@ -102,21 +103,36 @@ let
           defaultMonitorOption: "all", defaultNewItemMonitorOption: "all", defaultTags: []}' <<< "$folder")"
     done
 
-    # nixarr has no settings-sync for Lidarr.
-    ensure_download_client() { # <implementation> <name> <json object of field values>
-      if ! api lidarr GET /downloadclient | jq -e --arg implementation "$1" 'any(.[]; .implementation == $implementation)' >/dev/null; then
-        api lidarr GET /downloadclient/schema \
-          | jq --arg implementation "$1" --arg name "$2" --argjson values "$3" \
+    # nixarr has no settings-sync for Lidarr. forceSave skips the connection test, so a client that's down at
+    # boot (slskd before its first login) is still added; Lidarr's health checks flag it until it's up.
+    ensure_provider() { # <downloadclient|indexer> <implementation> <name> <json object of field values>
+      if ! api lidarr GET "/$1" | jq -e --arg implementation "$2" 'any(.[]; .implementation == $implementation)' >/dev/null; then
+        api lidarr GET "/$1/schema" \
+          | jq --arg implementation "$2" --arg name "$3" --argjson values "$4" \
               '.[] | select(.implementation == $implementation) | .name = $name | .enable = true
+               | .enableRss = (.supportsRss // false) | .enableAutomaticSearch = (.supportsSearch // false)
+               | .enableInteractiveSearch = (.supportsSearch // false)
                | .fields |= map(.name as $field | if $values | has($field) then .value = $values[$field] else . end)' \
-          | api lidarr POST /downloadclient --data @- >/dev/null
+          | api lidarr POST "/$1?forceSave=true" --data @- >/dev/null
       fi
     }
     # qBittorrent's WebUI whitelists the VPN bridge, so no password.
-    ensure_download_client QBittorrent qBittorrent \
+    ensure_provider downloadclient QBittorrent qBittorrent \
       '{"host":"${qbittorrentHost}","port":${toString qbittorrentPort},"musicCategory":"lidarr"}'
-    ensure_download_client Sabnzbd SABnzbd "$(jq -n --arg key "$(cat "$secrets/sabnzbd.api-key")" \
+    ensure_provider downloadclient Sabnzbd SABnzbd "$(jq -n --arg key "$(cat "$secrets/sabnzbd.api-key")" \
       '{host: "127.0.0.1", port: ${toString config.nixarr.sabnzbd.guiPort}, apiKey: $key, musicCategory: "lidarr"}')"
+    ${lib.optionalString config.services.slskd.enable ''
+      # Soulseek through the Tubifarry plugin (slskd.nix), on the VPN bridge.
+      slskd_key=$(sed -n 's/^SLSKD_API_KEY=//p' ${config.services.slskd.environmentFile} 2>/dev/null || true)
+      if [ -n "$slskd_key" ]; then
+        slskd=$(jq -n --arg key "$slskd_key" \
+          '{baseUrl: "http://${qbittorrentHost}:${toString config.services.slskd.settings.web.port}", apiKey: $key}')
+        ensure_provider indexer SlskdIndexer Soulseek "$slskd"
+        ensure_provider downloadclient SlskdClient Soulseek "$slskd"
+      else
+        echo "no SLSKD_API_KEY in ${config.services.slskd.environmentFile}; skipping Lidarr's Soulseek" >&2
+      fi
+    ''}
 
     # Lidarr ships with renaming off, which skips its track format (album folder included) and drops every
     # track loose in the artist folder, so Plex merges an artist's albums into one.
