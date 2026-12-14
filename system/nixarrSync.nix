@@ -105,15 +105,25 @@ let
 
     # nixarr has no settings-sync for Lidarr. forceSave skips the connection test, so a client that's down at
     # boot (slskd before its first login) is still added; Lidarr's health checks flag it until it's up.
+    # An existing one gets the declared fields back if they drifted. Lidarr returns secrets as ******** (and keeps
+    # the stored one when sent back), so those are set on creation and never compared.
     ensure_provider() { # <downloadclient|indexer> <implementation> <name> <json object of field values>
-      if ! api lidarr GET "/$1" | jq -e --arg implementation "$2" 'any(.[]; .implementation == $implementation)' >/dev/null; then
+      local fill='.fields |= map(.name as $field | if $values | has($field) then .value = $values[$field] else . end)'
+      local existing
+      existing=$(api lidarr GET "/$1" | jq -c --arg implementation "$2" 'first(.[] | select(.implementation == $implementation)) // empty')
+      if [ -z "$existing" ]; then
         api lidarr GET "/$1/schema" \
           | jq --arg implementation "$2" --arg name "$3" --argjson values "$4" \
-              '.[] | select(.implementation == $implementation) | .name = $name | .enable = true
+              ".[] | select(.implementation == \$implementation) | .name = \$name | .enable = true
                | .enableRss = (.supportsRss // false) | .enableAutomaticSearch = (.supportsSearch // false)
-               | .enableInteractiveSearch = (.supportsSearch // false)
-               | .fields |= map(.name as $field | if $values | has($field) then .value = $values[$field] else . end)' \
+               | .enableInteractiveSearch = (.supportsSearch // false) | $fill" \
           | api lidarr POST "/$1?forceSave=true" --data @- >/dev/null
+      elif jq -e --argjson values "$4" \
+          'any(.fields[]; .name as $field | .value as $value
+               | ($values | has($field)) and $value != "********" and $value != $values[$field])' \
+          <<< "$existing" >/dev/null; then
+        jq --argjson values "$4" "$fill" <<< "$existing" \
+          | api lidarr PUT "/$1/$(jq .id <<< "$existing")?forceSave=true" --data @- >/dev/null
       fi
     }
     # qBittorrent's WebUI whitelists the VPN bridge, so no password.
@@ -128,8 +138,11 @@ let
       if [ -n "$slskd_key" ]; then
         slskd=$(jq -n --arg key "$slskd_key" \
           '{baseUrl: "http://${qbittorrentHost}:${toString config.services.slskd.settings.web.port}", apiKey: $key}')
-        ensure_provider indexer SlskdIndexer Soulseek "$slskd"
-        ensure_provider downloadclient SlskdClient Soulseek "$slskd"
+        # Skip peers already holding 50+ queued requests: they answer "overwhelmed" or never start.
+        ensure_provider indexer SlskdIndexer Soulseek "$(jq -c '. + {maximumPeerQueueLength: 50}' <<< "$slskd")"
+        # Fail a release stuck in a peer's queue (or stalled) for 2 hours, so Lidarr blocklists it and tries
+        # another peer; unset, a peer that never sends holds the album forever.
+        ensure_provider downloadclient SlskdClient Soulseek "$(jq -c '. + {timeout: 2}' <<< "$slskd")"
       else
         echo "no SLSKD_API_KEY in ${config.services.slskd.environmentFile}; skipping Lidarr's Soulseek" >&2
       fi
