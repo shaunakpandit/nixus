@@ -6,7 +6,7 @@
 # The balloon's free-page reporting hands memory a guest frees back to thoth, so idle boxes hold little.
 # shortcut: guest page cache is only returned under pressure (thoth swaps it); add DAMON reclaim in the guest if the slice keeps hitting MemoryHigh.
 #
-# gpu = true shares thoth's GPU (also used by Plex) through virgl: the guest's OpenGL is replayed on the host card.
+# gpu = true shares thoth's GPU through virgl: the guest's OpenGL is replayed on the host card.
 # This exposes virglrenderer and the host NVIDIA driver to a guest with root, a larger escape surface, so it's opt-in per box.
 #
 # One-time setup:
@@ -137,7 +137,7 @@ let
 
       ## GPU
 
-      The VM has a virgl GPU backed by the host's GTX 1080 Ti, which other VMs and Plex share. Run OpenGL apps
+      The VM has a virgl GPU backed by the host's GTX 1080 Ti, which other VMs share. Run OpenGL apps
       (e.g. a Minecraft client) on display :1 through VirtualGL so they render on it and show up over VNC:
       `vglrun -d egl <command>` (DISPLAY is already :1). Check with `vglrun -d egl glxinfo -B`.
       LWJGL dlopens libGL and X11, so the client's dev shell must put them (libGL, libX11, libXcursor, libXrandr,

@@ -37,14 +37,9 @@ let
     }
   ];
 
-  # Both Plex servers and rama's nixarr stack (system/nixarr.nix). The arr /ping endpoints answer without a login.
+  # rama's Plex and nixarr stack (system/nixarr.nix). The arr /ping endpoints answer without a login.
   mediaServices =
     let
-      plex = name: host: {
-        inherit name;
-        url = "http://${host}:32400/web";
-        check = "http://${host}:32400/identity";
-      };
       onRama = name: port: check: {
         inherit name;
         url = "http://${rama}:${toString port}";
@@ -52,8 +47,11 @@ let
       };
     in
     [
-      (plex "Plex (thoth)" thoth)
-      (plex "Plex (rama)" rama)
+      {
+        name = "Plex";
+        url = "http://${rama}:32400/web";
+        check = "http://${rama}:32400/identity";
+      }
       (onRama "Seerr" 5055 "/api/v1/status")
       (onRama "Sonarr" 8989 "/ping")
       (onRama "Radarr" 7878 "/ping")
