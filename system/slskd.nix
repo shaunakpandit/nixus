@@ -2,7 +2,7 @@
 # nothing. Lidarr searches and grabs through the Tubifarry plugin; nixarrSync.nix adds its indexer and download client.
 #
 # One-time, a root-only env file outside the repo. The Soulseek account is registered on first login (any unused name);
-# the web login is the nixarr one; the API key is what Lidarr uses (openssl rand -hex 24):
+# the web login is the nixarr one; the API key is what Lidarr uses (tr -dc a-f0-9 </dev/urandom | head -c 48):
 #   sudo install -m 600 /dev/stdin /data/.secret/slskd.env <<< $'SLSKD_SLSK_USERNAME=...\nSLSKD_SLSK_PASSWORD=...\nSLSKD_USERNAME=...\nSLSKD_PASSWORD=...\nSLSKD_API_KEY=...'
 {
   config,
