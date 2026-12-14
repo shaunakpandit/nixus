@@ -55,13 +55,14 @@ lib.mkMerge [
     # Running instances replay the colorscheme code over their RPC sockets when it changes, so `rb`
     # and the theme toggle (home/themeToggle.nix) apply without restarting Neovim. Dark and light
     # partners use the same colorscheme plugin, so it is already loaded. Neovim names its socket
-    # after the program name, which nvf's wrapper sets to nvf.
+    # after the program name, which nvf's wrapper sets to nvf. An instance that can't answer (stopped
+    # with ctrl-z) would block the call forever, and with it home-manager's activation, hence timeout.
     xdg.configFile."nvim/colorscheme.lua" = {
       text = colorscheme;
       onChange = ''
         for socket in "''${XDG_RUNTIME_DIR:-/run/user/$UID}"/{nvim,nvf}.*.0; do
           if [[ -S $socket ]]; then
-            ${lib.getExe pkgs.neovim-unwrapped} --server "$socket" \
+            ${lib.getExe' pkgs.coreutils "timeout"} 2 ${lib.getExe pkgs.neovim-unwrapped} --server "$socket" \
               --remote-expr "execute('luafile ${config.xdg.configHome}/nvim/colorscheme.lua')" > /dev/null 2>&1 || true
           fi
         done

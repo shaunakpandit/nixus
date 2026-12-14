@@ -2,6 +2,8 @@ _:
 
 # Endpoints for thoth's glance (containers/monitoring.nix) to read this host's stats and containers.
 {
+  systemd.services.docker-glance-agent.serviceConfig.SuccessExitStatus = [ 143 ];
+
   virtualisation.oci-containers.containers = {
     glance-agent = {
       image = "glanceapp/agent:latest";
@@ -12,6 +14,10 @@ _:
         MOUNTPOINTS = "/";
       };
       ports = [ "27973:27973" ];
+      # The agent has no signal handler, and as the container's PID 1 the kernel won't let SIGTERM kill it,
+      # so Go's runtime exits 2 and every `docker stop` failed the unit. Docker's init forwards SIGTERM,
+      # and 143 (killed by SIGTERM) is a clean stop; a Go panic still exits 2 and restarts.
+      extraOptions = [ "--init" ];
     };
 
     # Read-only Docker API (container list only) instead of exposing the socket itself.

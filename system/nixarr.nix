@@ -283,6 +283,10 @@ in
     # owner) from hardlinking an import, so they copy it and every seeding torrent is stored twice.
     qbittorrent.serviceConfig.UMask = "0002";
 
+    # nixpkgs stops Plex with SIGQUIT, which its bwrap wrapper (the main PID) doesn't handle, so every stop
+    # dumped bwrap's core and left plex.service failed. Plex's own unit stops it with SIGTERM, as here.
+    plex.serviceConfig.KillSignal = lib.mkForce "SIGTERM";
+
     # Indexer API keys, one-time per indexer: sudo install -m 600 /dev/stdin /data/.secret/nzbgeek.api-key <<< '<key>'
     prowlarr-sync-config.serviceConfig.LoadCredential = map (
       name: "${name}:/data/.secret/${name}.api-key"

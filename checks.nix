@@ -176,6 +176,79 @@ in
         touch $out
       '';
 
+  # rama's 12-09 switch: home-manager hung in onFilesChange until systemd killed it 5 minutes later.
+  # The colorscheme.lua hook asks each running Neovim to reload over its socket, and one that can't
+  # answer (stopped with ctrl-z) blocks the call forever. Against a stopped headless Neovim, the hook
+  # home/nvim/theme.nix ships must return, and a bare --remote-expr must still hang, so the test can't
+  # pass vacuously and says when Neovim makes the timeout obsolete.
+  nvim-reload-bounded =
+    let
+      hook =
+        pkgs.writeText "colorscheme-onchange"
+          hosts.rama.config.home-manager.users.icarus.xdg.configFile."nvim/colorscheme.lua".onChange;
+    in
+    pkgs.runCommand "nvim-reload-bounded" { nativeBuildInputs = [ pkgs.neovim-unwrapped ]; } ''
+      export XDG_RUNTIME_DIR=$TMPDIR HOME=$TMPDIR
+      socket=$XDG_RUNTIME_DIR/nvf.1.0
+      nvim --headless --clean --listen "$socket" &
+      editor=$!
+      for _ in $(seq 100); do [ -S "$socket" ] && break; sleep 0.1; done
+      [ -S "$socket" ] || { echo "nvim didn't listen on $socket" >&2; exit 1; }
+      kill -STOP "$editor"
+      # Runs a command for up to 5 seconds and sets $fate to "returned" or "hung".
+      bounded() {
+        "$@" &
+        command=$!
+        (sleep 5; kill -9 "$command" 2>/dev/null) &
+        status=0
+        wait "$command" || status=$?
+        if [ "$status" -eq 137 ]; then fate=hung; else fate=returned; fi
+      }
+      bounded bash ${hook}
+      patched=$fate
+      bounded nvim --server "$socket" --remote-expr 1
+      stock=$fate
+      kill -9 "$editor"
+      [ "$patched" = returned ] || { echo "home/nvim/theme.nix's colorscheme hook hangs on a stopped Neovim; bound its --remote-expr with timeout" >&2; exit 1; }
+      [ "$stock" = hung ] || { echo "nvim --remote-expr now returns from a stopped Neovim: the timeout in home/nvim/theme.nix may go" >&2; exit 1; }
+      touch $out
+    '';
+
+  # glance-agent failed every `docker stop`: it has no signal handler and runs as the container's
+  # PID 1, where SIGTERM's default action doesn't apply, so Go's runtime falls back to exit 2 (seen
+  # within half a second of each stop). A build sandbox can't recreate that PID 1 (its PID namespaces
+  # need a user namespace, where Go does die by the signal), so this checks the fix's half: under
+  # Docker's init (tini) a SIGTERM'd Go server exits with a status containers/glance-remote.nix
+  # counts as success.
+  glance-agent-stops =
+    let
+      clean = hosts.rama.config.systemd.services.docker-glance-agent.serviceConfig.SuccessExitStatus;
+    in
+    pkgs.runCommand "glance-agent-stops"
+      {
+        nativeBuildInputs = [
+          pkgs.go
+          pkgs.tini
+        ];
+      }
+      ''
+        export HOME=$TMPDIR GOCACHE=$TMPDIR/go CGO_ENABLED=0
+        printf '%s\n' 'package main' 'import "net/http"' \
+          'func main() { http.ListenAndServe("127.0.0.1:0", nil) }' > main.go
+        go build -o server main.go
+        tini -s -- ./server &
+        init=$!
+        sleep 1
+        kill -TERM "$init"
+        status=0
+        wait "$init" || status=$?
+        case " ${toString clean} " in
+          *" $status "*) ;;
+          *) echo "under tini a SIGTERM'd Go server exits $status; add it to SuccessExitStatus in containers/glance-remote.nix" >&2; exit 1 ;;
+        esac
+        touch $out
+      '';
+
   # The glance outage: containers reach each other through the host's address, and that traffic
   # goes through the NixOS firewall even though LAN traffic to the same ports doesn't. On every host,
   # each published container port must be open.
