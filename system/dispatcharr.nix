@@ -148,8 +148,8 @@ let
     fi
     device_key=$(jq -r --arg id "$device_id" '.Device[] | select(.uuid | endswith($id)) | .key' <<< "$dvr")
 
-    # Enable every Dispatcharr channel. Its guide ids are the channel numbers, so each maps to itself.
-    plex POST "/media/grabbers/devices/$device_key/scan" >/dev/null
+    # Enable every Dispatcharr channel. Its guide ids are the channel numbers, so each maps to itself. Plex reads
+    # the tuner's lineup live; its channel scan is for antenna and cable tuners (here: 500 "Unknown source").
     channelmap=$(jq -r '["channelsEnabled=\(join(",") | @uri)"]
       + map("channelMappingByKey%5B\(@uri)%5D=\(@uri)&channelMapping%5B\(@uri)%5D=\(@uri)") | join("&")' <<< "$numbers")
     plex PUT "/media/grabbers/devices/$device_key/channelmap?$channelmap" >/dev/null
