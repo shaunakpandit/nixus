@@ -157,7 +157,9 @@ in
 {
   sops.secrets = lib.genAttrs secrets (_: { });
 
-  systemd.tmpfiles.rules = [ "d ${config.nixarr.stateDir}/dispatcharr 0700 root root -" ];
+  # The container's processes run as UID 1000 and must enter /data (at 0700 it exits at startup, silently).
+  # Postgres keeps its own directory inside at 0700.
+  systemd.tmpfiles.rules = [ "d ${config.nixarr.stateDir}/dispatcharr 0755 root root -" ];
 
   virtualisation.oci-containers.containers.dispatcharr = {
     image = "ghcr.io/dispatcharr/dispatcharr:latest";

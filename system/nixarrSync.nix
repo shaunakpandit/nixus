@@ -153,6 +153,15 @@ let
         # Fail a release stuck in a peer's queue (or stalled) for 2 hours, so Lidarr blocklists it and tries
         # another peer; unset, a peer that never sends holds the album forever.
         ensure_provider downloadclient SlskdClient Soulseek "$(jq -c '. + {timeout: 2}' <<< "$slskd")"
+        # Tubifarry learns slskd's download folder only in its connection test, which forceSave skips; without it
+        # every finished download points at "/<folder>" and sits in the queue. Re-save with the test once slskd
+        # reaches the Soulseek server (it needs a few seconds after boot).
+        client=$(api lidarr GET /downloadclient | jq -c 'first(.[] | select(.implementation == "SlskdClient"))')
+        for attempt in {1..12}; do
+          api lidarr PUT "/downloadclient/$(jq .id <<< "$client")" --data "$client" >/dev/null && break
+          [ "$attempt" = 12 ] && echo "slskd never passed Lidarr's test; Soulseek downloads won't import" >&2
+          sleep 10
+        done
       else
         echo "no SLSKD_API_KEY in ${config.services.slskd.environmentFile}; skipping Lidarr's Soulseek" >&2
       fi
