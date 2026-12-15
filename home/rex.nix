@@ -76,6 +76,9 @@ in
       rex.bind("cmd+ctrl+k", "pane.split", { direction = "up" })
       rex.bind("cmd+ctrl+l", "pane.split", { direction = "right" })
 
+      -- Replaces Rex's default next-tab key; shift+cmd+] and C-a n still go to the next tab.
+      rex.bind("ctrl+tab", "client.tab.new")
+
       -- tmux swap-window -1/+1
       rex.bind("ctrl+shift+h", "client.tab.move.backward")
       rex.bind("ctrl+shift+l", "client.tab.move.forward")
