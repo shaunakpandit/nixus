@@ -1,5 +1,5 @@
 # Dispatcharr: the IPTV provider's sports channels as a virtual HDHomeRun tuner in Plex Live TV.
-# dispatcharr-sync configures both sides through their APIs on boot and daily, checking before it writes:
+# dispatcharr-sync configures both sides through their APIs after boot and hourly, checking before it writes:
 # Dispatcharr's admin (the nixarr login), the provider's guide and Xtream account, only the groups matching
 # `sports`, then Plex's tuner, DVR, and channel map. Web UI at :9191.
 {
@@ -64,21 +64,35 @@ let
       --rawfile password ${secret "iptv_password"} \
       '{server: $server, username: ($username | rtrimstr("\n")), password: ($password | rtrimstr("\n"))}')
 
-    # The guide first: auto-created channels take theirs from guide data loaded before the M3U refresh.
-    if ! api GET /epg/sources/ | jq -e 'any(.[]; .name == "iptv")' >/dev/null; then
-      jq '{name: "iptv", source_type: "xmltv", is_active: true, refresh_interval: 24,
-           url: "\(.server)/xmltv.php?username=\(.username | @uri)&password=\(.password | @uri)"}' <<< "$provider" \
-        | api POST /epg/sources/ --data @- >/dev/null
-    fi
+    # ensure <path> <json settings> <json extra on create>: create the "iptv" entry, or bring back settings that
+    # drifted. Prints its id. Passwords are write-only, so one is resent only when something else changed.
+    ensure() {
+      local existing
+      existing=$(api GET "$1" | jq -c 'first(.[] | select(.name == "iptv")) // empty')
+      if [ -z "$existing" ]; then
+        jq -n --argjson settings "$2" --argjson extra "$3" '$settings + $extra + {name: "iptv"}' \
+          | api POST "$1" --data @- | jq .id
+      else
+        if ! jq -e --argjson settings "$2" '. as $current | $settings | to_entries | all(.value == $current[.key])' \
+            <<< "$existing" >/dev/null; then
+          jq -n --argjson settings "$2" --argjson extra "$3" '$settings + ($extra | {password} | del(.[] | nulls))' \
+            | api PATCH "$1$(jq .id <<< "$existing")/" --data @- >/dev/null
+        fi
+        jq .id <<< "$existing"
+      fi
+    }
 
-    # Creating an Xtream account fetches its groups; new ones stay off until they match `sports`.
-    account=$(api GET /m3u/accounts/ | jq 'first(.[] | select(.name == "iptv") | .id) // empty')
-    if [ -z "$account" ]; then
-      account=$(jq '{name: "iptv", account_type: "XC", server_url: .server, username, password, is_active: true,
-                     max_streams: ${toString maxStreams}, refresh_interval: 24, auto_enable_new_groups_live: false,
-                 enable_vod: false}' <<< "$provider" \
-        | api POST /m3u/accounts/ --data @- | jq .id)
-    fi
+    # The guide first: auto-created channels take theirs from guide data loaded before the M3U refresh. Daily:
+    # it's the provider's full guide, and only the 24/7 networks use it.
+    ensure /epg/sources/ "$(jq -c '{source_type: "xmltv", is_active: true, refresh_interval: 24,
+      url: "\(.server)/xmltv.php?username=\(.username | @uri)&password=\(.password | @uri)"}' <<< "$provider")" '{}' >/dev/null
+
+    # Hourly: a game slot's channel takes the name of what's on it (Dispatcharr renames it on refresh), and
+    # channels without guide data list their name as the programme. Creating an Xtream account fetches its
+    # groups; new ones stay off until they match `sports`.
+    account=$(ensure /m3u/accounts/ \
+      "$(jq -c '{server_url: .server, username, is_active: true, max_streams: ${toString maxStreams}, refresh_interval: 1}' <<< "$provider")" \
+      "$(jq -c '{account_type: "XC", password, auto_enable_new_groups_live: false, enable_vod: false}' <<< "$provider")")
 
     # Sports groups on, with channels created automatically, numbered from 1, 1001, 2001... in group-id order
     # so a group's numbers survive the provider adding groups. Everything else off.
@@ -169,8 +183,9 @@ in
       "docker-dispatcharr.service"
       "plex.service"
     ];
-    # Daily, for channels Dispatcharr's own refresh added.
-    startAt = "*-*-* 05:00:00";
+    # Hourly, half an hour apart from Dispatcharr's own refreshes on average: hands Plex the renamed and added
+    # channels and reloads its guide.
+    startAt = "hourly";
     path = with pkgs; [
       curl
       jq
