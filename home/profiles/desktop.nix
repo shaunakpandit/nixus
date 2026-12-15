@@ -15,7 +15,6 @@
     ../easyeffects.nix
     ../iptvnator.nix
     ../idleSuspend.nix
-    ../shell/cliamp.nix
     ../shell/newsboat.nix
     ../shell/claudeCode.nix
   ];

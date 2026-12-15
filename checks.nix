@@ -58,20 +58,21 @@ in
   repo-rules = check "repo-rules" [ ] ''
     fail() { echo "$1" >&2; exit 1; }
 
-    # Comments may quote addresses (e.g. tailscale ACL snippets pasted elsewhere); code may not.
-    if grep -rn --exclude=homelab.nix '192\.168\.4\.' . | grep -v '^[^:]*:[0-9]*: *#'; then
-      fail "Hardcoded LAN address: use config.var.homelab.<name> from homelab.nix."
-    fi
-
     # d4080's DP-4/DP-6 became DP-1/DP-3 after a reboot and the vertical wallpaper landed on nothing.
     # Laptop panels (eDP-1) are stable and don't match.
     if grep -rnE '\b(DP|HDMI-A|DVI-D)-[0-9]+\b' . | grep -v '^[^:]*:[0-9]*: *#'; then
       fail "Connector name: NVIDIA renumbers ports between boots. Match the monitor by model: mango model:, mmsg focusmon,model:, swaybg's 'make model serial' in var.monitors."
     fi
 
+    # Every file, not just .nix: dots/cliamp/config.toml once held rama's address and a Plex token.
     cd ${src}
-    if grep -rnIE 'PRIVATE KEY-{5}|sk-(ant|or)-[A-Za-z0-9_-]{20,}' .; then
-      fail "Secret in the repo: everything here lands world-readable in /nix/store."
+    # Comments may quote addresses (e.g. tailscale ACL snippets pasted elsewhere); code may not.
+    if grep -rnI --exclude=homelab.nix '192\.168\.4\.' . | grep -v '^[^:]*:[0-9]*: *#'; then
+      fail "Hardcoded LAN address: use config.var.homelab.<name> from homelab.nix (in a dotfile, pass it in through an environment variable or generate the file in Nix)."
+    fi
+
+    if grep -rnIiE 'PRIVATE KEY-{5}|sk-(ant|or)-[A-Za-z0-9_-]{20,}|(token|api_?key|secret|password) *[=:] *"[A-Za-z0-9_-]{16,}"' .; then
+      fail "Secret in the repo: everything here lands world-readable in /nix/store. Put it in sops (secrets/<host>.yaml) and reference its path."
     fi
 
     extra=$(find hosts -mindepth 2 ! -name configuration.nix ! -name home.nix ! -name variables.nix ! -name hardware-configuration.nix)

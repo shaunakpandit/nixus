@@ -9,6 +9,7 @@
   imports = [
     ./base.nix
     ../audio.nix
+    ../cliamp.nix
     ../mango.nix
     ../peripherals.nix
     # Writes browser policies for users who import home/helium.nix; does nothing otherwise.

@@ -1,4 +1,11 @@
-{ config, pkgs, ... }:
+# Imported by system/cliamp.nix, which declares the Plex token secret.
+{
+  config,
+  osConfig,
+  lib,
+  pkgs,
+  ...
+}:
 let
   c = config.lib.stylix.colors.withHashtag;
   nowPlaying = ''
@@ -9,8 +16,13 @@ let
   '';
 in
 {
-  home.packages = with pkgs; [
-    cliamp
+  # config.toml reads values that are exactly $NAME from the environment, keeping the token out of the store.
+  home.packages = [
+    (pkgs.writeShellScriptBin "cliamp" ''
+      CLIAMP_PLEX_URL="http://${config.var.homelab.rama}:32400" \
+      CLIAMP_PLEX_TOKEN="$(< ${osConfig.sops.secrets.plex_token.path})" \
+        exec ${lib.getExe pkgs.cliamp} "$@"
+    '')
   ];
 
   xdg.configFile."cliamp" = {

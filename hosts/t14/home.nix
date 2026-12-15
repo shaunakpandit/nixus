@@ -15,10 +15,10 @@
 
   wayland.windowManager.mango.settings = {
     # clichat as a tall narrow window: sizes <= 1 are fractions of the monitor; no offsets means centered.
-    # The smaller font fits about 60 columns, so the chat keeps its full layout scaled down.
-    window_rule = [ "is_named_scratchpad:1,width:0.2,height:0.6,title:clichat-scratch" ];
+    # Width tracks the font: 11pt in 0.3 of the 1920px panel fits about 60 columns, the chat's full layout.
+    window_rule = [ "is_named_scratchpad:1,width:0.3,height:0.8,title:clichat-scratch" ];
     bindn = [
-      "SUPER+SHIFT,s,toggle_named_scratchpad,none,clichat-scratch,ghostty --title=clichat-scratch --font-size=7.5 -e ${config.home.homeDirectory}/dev/clichat/clichat"
+      "SUPER+SHIFT,s,toggle_named_scratchpad,none,clichat-scratch,ghostty --title=clichat-scratch --font-size=11 -e ${config.home.homeDirectory}/dev/clichat/clichat"
     ];
   };
   home.stateVersion = "25.11";

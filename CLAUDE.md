@@ -19,8 +19,8 @@ Prefer enforcement over prose: when a mistake happens twice, turn it into a chec
 | Every host evaluates, Macs included | `nix flake check` (`checks.macs-evaluate` for `darwinConfigurations`) |
 | Formatted with nixfmt | `checks.format`, edit hook |
 | No anti-patterns or dead code (`_name` for positional args, `# deadnix: skip` for kept alternatives) | `checks.statix`, `checks.deadnix`, edit hook |
-| No hardcoded LAN IPs; use `config.var.homelab.<name>` | `checks.repo-rules` |
-| No private keys or API keys in the repo | `checks.repo-rules` (patterns only; stay careful) |
+| No hardcoded LAN IPs in any file, dotfiles included; use `config.var.homelab.<name>` | `checks.repo-rules` |
+| No private keys, API keys or literal `token = "..."` values in the repo | `checks.repo-rules` (patterns only; stay careful) |
 | Monitors matched by model, never connector name (`DP-4` renumbers between boots on NVIDIA) | `checks.repo-rules` |
 | A host directory holds only its four files | `checks.repo-rules` |
 | A host running pihole has a DNS fallback outside itself | assertion in `containers/pihole.nix`, `checks.pihole-dns-fallback` |

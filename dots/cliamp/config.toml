@@ -63,6 +63,7 @@ theme = "Stylix"
 # Logs are written to ~/.config/cliamp/cliamp.log
 log_level = "info"
 
+# Set by the cliamp wrapper in home/shell/cliamp.nix: rama's address and the sops plex_token.
 [plex]
-url   = "http://192.168.4.29:32400"
-token = "SVHhxmrBCUmSJcS2QtFx"
+url   = "$CLIAMP_PLEX_URL"
+token = "$CLIAMP_PLEX_TOKEN"
