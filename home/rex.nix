@@ -318,6 +318,11 @@ in
       # Ghostty's window-padding-color = extend
       run ${defaults} Workspace.terminalPaddingColor -string extend-always
       run ${defaults} Workspace.tabBarEdge -string bottom
+      # Focus shows as an outline instead of fading the other panes. Cyan is the ANSI slot tmux's
+      # status bar highlights with (primary in home/shell/tmux.nix), so it follows the theme.
+      run ${defaults} Workspace.fadesInactivePanes -bool false
+      run ${defaults} Workspace.showsActivePaneBorder -bool true
+      run ${defaults} Workspace.activePaneBorderColor -string cyan
       # Stands in for the tmux status bar's PREFIX indicator.
       run ${defaults} Workspace.showsKeySequenceHints -bool true
     ''
