@@ -128,16 +128,16 @@ in
         rex.bind("ctrl+a>" .. number, "client.tab.goto", { index = number + 1 })
       end
 
-      -- Splits toward hjkl (AeroSpace keeps cmd+shift+hjkl for moving windows).
-      rex.bind("cmd+ctrl+h", "pane.split", { direction = "left" })
-      rex.bind("cmd+ctrl+j", "pane.split", { direction = "down" })
-      rex.bind("cmd+ctrl+k", "pane.split", { direction = "up" })
-      rex.bind("cmd+ctrl+l", "pane.split", { direction = "right" })
-      -- Adding shift moves the pane that way instead.
-      rex.bind("cmd+ctrl+shift+h", "pane.move", { direction = "left" })
-      rex.bind("cmd+ctrl+shift+j", "pane.move", { direction = "down" })
-      rex.bind("cmd+ctrl+shift+k", "pane.move", { direction = "up" })
-      rex.bind("cmd+ctrl+shift+l", "pane.move", { direction = "right" })
+      -- Moves the pane toward hjkl (AeroSpace keeps cmd+shift+hjkl for moving windows).
+      rex.bind("cmd+ctrl+h", "pane.move", { direction = "left" })
+      rex.bind("cmd+ctrl+j", "pane.move", { direction = "down" })
+      rex.bind("cmd+ctrl+k", "pane.move", { direction = "up" })
+      rex.bind("cmd+ctrl+l", "pane.move", { direction = "right" })
+      -- Adding shift splits that way instead.
+      rex.bind("cmd+ctrl+shift+h", "pane.split", { direction = "left" })
+      rex.bind("cmd+ctrl+shift+j", "pane.split", { direction = "down" })
+      rex.bind("cmd+ctrl+shift+k", "pane.split", { direction = "up" })
+      rex.bind("cmd+ctrl+shift+l", "pane.split", { direction = "right" })
 
       -- zsh's fzf file picker moves to alt+t for this (home/shell/shell.nix).
       rex.bind("ctrl+t", "client.tab.new")
