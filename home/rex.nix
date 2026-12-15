@@ -1,33 +1,91 @@
 # Rex (superlogical.com/rex): the rex CLI, terminfo, ssh guard, and the tmux + Ghostty setup redone in
-# Rex: home/shell/tmux.nix's keys and popups, and home/ghostty.nix's colors and font.
+# Rex: home/shell/tmux.nix's keys and popups, and on the Mac, stylix's colors and font as Ghostty shows them.
 # The Mac app reads this init.lua for its keys; iOS runs keys on the server that owns the session, so servers get it too.
 # Servers also run system/rex.nix.
 {
   inputs,
   config,
   lib,
+  pkgs,
   ...
 }:
 let
-  rex = lib.getExe config.programs.rex.package;
-  # Ghostty's theme as one file, with the theme's ANSI and cursor overrides that home/ghostty.nix
-  # layers on top, since Rex imports a single Ghostty theme file.
-  ghosttyTheme = config.programs.ghostty.themes.stylix;
-  colors = config.lib.stylix.colors.withHashtag;
   inherit (config.lib) theme;
-  rexTheme =
-    ghosttyTheme
-    // theme.ghostty
-    // {
-      palette = map (
-        entry:
-        let
-          index = lib.head (lib.splitString "=" entry);
-        in
-        if theme.ansi ? ${index} then "${index}=${colors.${theme.ansi.${index}}}" else entry
-      ) ghosttyTheme.palette;
-    };
-  themePath = "${config.xdg.configHome}/rex/themes/stylix";
+  colors = config.lib.stylix.colors.withHashtag;
+  ghostty = config.programs.ghostty;
+
+  # stylix's Ghostty theme plus the cursor and ANSI overrides home/ghostty.nix layers on top.
+  ghosttyColors = ghostty.themes.stylix // theme.ghostty;
+  hex = value: lib.removePrefix "#" (lib.head (lib.toList value));
+  # Rex stores colors as sRGB fractions.
+  channels = red: green: blue: {
+    alpha = 1;
+    colorSpace = "srgb";
+    red = red / 255.0;
+    green = green / 255.0;
+    blue = blue / 255.0;
+  };
+  rgb =
+    value:
+    let
+      channel = offset: lib.fromHexString (builtins.substring offset 2 (hex value));
+    in
+    channels (channel 0) (channel 2) (channel 4);
+  ansi = map (
+    entry:
+    let
+      index = lib.head (lib.splitString "=" entry);
+    in
+    rgb (
+      if theme.ansi ? ${index} then
+        colors.${theme.ansi.${index}}
+      else
+        lib.last (lib.splitString "=" entry)
+    )
+  ) ghostty.themes.stylix.palette;
+  # Colors 16-255: xterm's standard 6x6x6 cube and gray ramp, as Rex fills them in for an imported theme.
+  extendedPalette = lib.genAttrs (map toString (lib.range 16 255)) (
+    name:
+    let
+      index = lib.toInt name;
+      cube = number: builtins.elemAt [ 0 95 135 175 215 255 ] (lib.mod number 6);
+      gray = 8 + (index - 232) * 10;
+    in
+    if index >= 232 then
+      channels gray gray gray
+    else
+      channels (cube ((index - 16) / 36)) (cube ((index - 16) / 6)) (cube (index - 16))
+  );
+  # Fixed, so the dark and light theme settings keep pointing at it across rebuilds.
+  themeId = "custom-5A71C0DE-0000-4000-8000-000000000001";
+  # The record Rex writes to Workspace.customThemes when it imports a Ghostty theme file.
+  customThemes = pkgs.writeText "rex-custom-themes.json" (
+    builtins.toJSON [
+      {
+        id = themeId;
+        name = "stylix";
+        appearance = config.stylix.polarity;
+        createdAt = 0;
+        source.ghosttyFile.fileName = "stylix";
+        palette = {
+          inherit ansi;
+          background = rgb ghosttyColors.background;
+          foreground = rgb ghosttyColors.foreground;
+          cursor = rgb ghosttyColors.cursor-color;
+          cursorText = rgb (ghosttyColors.cursor-text or ghosttyColors.background);
+          selectionBackground = rgb ghosttyColors.selection-background;
+          selectionForeground = rgb ghosttyColors.selection-foreground;
+          paletteBase = extendedPalette;
+          paletteOverrides = { };
+          paletteGenerate = false;
+          paletteHarmonious = false;
+        };
+      }
+    ]
+  );
+  # Rex for Mac keeps appearance in its preferences, not init.lua. Each key is written on its own:
+  # `defaults import` (targets.darwin.defaults) would replace the whole domain, sessions included.
+  defaults = "/usr/bin/defaults write com.superlogical.rex";
 in
 {
   imports = [ inputs.rex.homeManagerModules.default ];
@@ -75,6 +133,11 @@ in
       rex.bind("cmd+ctrl+j", "pane.split", { direction = "down" })
       rex.bind("cmd+ctrl+k", "pane.split", { direction = "up" })
       rex.bind("cmd+ctrl+l", "pane.split", { direction = "right" })
+      -- Adding shift moves the pane that way instead.
+      rex.bind("cmd+ctrl+shift+h", "pane.move", { direction = "left" })
+      rex.bind("cmd+ctrl+shift+j", "pane.move", { direction = "down" })
+      rex.bind("cmd+ctrl+shift+k", "pane.move", { direction = "up" })
+      rex.bind("cmd+ctrl+shift+l", "pane.move", { direction = "right" })
 
       -- zsh's fzf file picker moves to alt+t for this (home/shell/shell.nix).
       rex.bind("ctrl+t", "client.tab.new")
@@ -234,39 +297,30 @@ in
           })
         end,
       }
+    '';
+  };
+
+  # A running server rereads init.lua only when told to.
+  xdg.configFile."rex/init.lua".onChange =
+    "${lib.getExe config.programs.rex.package} config reload > /dev/null 2>&1 || true";
+
+  # Rex for Mac's appearance, from stylix by way of its Ghostty target, so Rex looks like Ghostty
+  # and follows var.theme and var.font. Rex reads these when it starts.
+  home.activation.rexAppearance = lib.mkIf pkgs.stdenv.hostPlatform.isDarwin (
+    lib.hm.dag.entryAfter [ "writeBoundary" ] ''
+      run ${defaults} Workspace.customThemes -data "$(/usr/bin/xxd -p ${customThemes} | /usr/bin/tr -d '\n')"
+      run ${defaults} Workspace.darkThemeID -string ${themeId}
+      run ${defaults} Workspace.lightThemeID -string ${themeId}
+      run ${defaults} Workspace.terminalFontName -string ${lib.escapeShellArg config.stylix.fonts.monospace.name}
+      run ${defaults} Workspace.terminalFontPointSize -float ${toString (lib.head (lib.toList ghostty.settings.font-size))}
+      run ${defaults} Workspace.terminalPaddingX -float ${toString (lib.head (lib.toList ghostty.settings.window-padding-x))}
+      run ${defaults} Workspace.terminalPaddingY -float ${toString (lib.head (lib.toList ghostty.settings.window-padding-y))}
+      # Ghostty's window-padding-color = extend
+      run ${defaults} Workspace.terminalPaddingColor -string extend-always
+      # Stands in for the tmux status bar's PREFIX indicator.
+      run ${defaults} Workspace.showsKeySequenceHints -bool true
     ''
-    + lib.optionalString config.programs.ghostty.enable ''
-
-      ---- Appearance from home/ghostty.nix; `rb` runs this (needs Settings › Remote Control).
-      rex.action{
-        name = "sync_appearance",
-        title = "Sync Appearance with Ghostty",
-        category = "Appearance",
-        run = function(ctx)
-          rex.client.queue("client.theme.import", { path = "${themePath}" })
-          rex.client.queue("client.setting.terminal.typography.font", { value = "${config.stylix.fonts.monospace.name}" })
-          -- Ghostty's window-padding-color = extend
-          rex.client.queue("client.setting.interface.pane_padding.color", { value = "always" })
-          -- Stands in for the tmux status bar's PREFIX indicator.
-          rex.client.queue("client.setting.terminal.keyboard.sequence_hints", { value = true })
-        end,
-      }
-    '';
-  };
-
-  xdg.configFile = {
-    # A running server rereads it only when told to.
-    "rex/init.lua".onChange = ''
-      ${rex} config reload > /dev/null 2>&1 || true
-      ${lib.optionalString config.programs.ghostty.enable "${rex} do sync_appearance > /dev/null 2>&1 || true"}
-    '';
-    "rex/themes/stylix" = lib.mkIf config.programs.ghostty.enable {
-      text = lib.generators.toKeyValue {
-        listsAsDuplicateKeys = true;
-        mkKeyValue = lib.generators.mkKeyValueDefault { } " = ";
-      } rexTheme;
-    };
-  };
+  );
 
   # The tm/tmm/tmc/tmn tmux layouts as Rex sessions.
   home.shellAliases = lib.mapAttrs (_: name: "rex do open_layout name=${name}") {
