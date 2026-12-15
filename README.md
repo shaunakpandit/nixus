@@ -173,7 +173,7 @@ A host imports one system profile and one home profile; each profile imports the
 | `system/claudebox.nix` | microVMs where Claude runs isolated (internet + home DNS only), one per `claudebox.boxes.<name>`, sharing a CPU/RAM pool and optionally the GPU (virgl); setup steps in the file | thoth |
 | `home/protondrive.nix` | Mounts Proton Drive at `~/ProtonDrive` with rclone (needs sops secrets, below) | t14 |
 | `home/helium.nix`, `home/discord.nix`, `home/games/*` | Helium browser, Discord (Vencord), Prism Launcher, chess-tui | various |
-| `home/nightlight.nix`, `home/idleSuspend.nix`, `home/joystickIdleInhibit.nix` | Bar night-light toggle, idle suspend (battery-only on laptops), no blanking while a gamepad/HOTAS is in use | various |
+| `home/nightlight.nix`, `home/idleSuspend.nix`, `home/joystickIdleInhibit.nix` | Bar night-light toggle, idle screen-off then sleep (battery-only on laptops), no blanking while a gamepad/HOTAS is in use | various |
 | `home/tradingview.nix`, `home/vnc.nix`, `home/dunst.nix` | TradingView, VNC client, notifications | t14 |
 | `home/work` | PHP 8.5 (redis), Node 24, TypeScript, .NET 10, 1Password/AWS CLIs, caddy, PowerShell, work git email | thea |
 | `system/darwin/microsoft365.nix`, `docker.nix` | Teams and OneDrive casks, Docker Desktop | thea |

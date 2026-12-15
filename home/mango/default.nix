@@ -158,8 +158,17 @@ in
         "SUPER,n,toggle_named_scratchpad,none,notes-scratch,ghostty --title=notes-scratch -e sh -lc 'tmux new-session -A -s notes -c \"$HOME/notes\" nvim'"
       ];
       # On release, so key repeat can't queue a second sleep for the moment it wakes (see assertions).
-      # Same verb as idle sleep, so a manual sleep on d4080 still hibernates after HibernateDelaySec.
-      bindr = [ "SUPER+ALT,h,spawn,systemctl ${config.var.idleSleep}" ];
+      # With sleepAfterScreenOff, SIGUSR1 makes swayidle go idle now: screens off and the sleep timer
+      # started, both undone by the next input (home/idle.nix). `sleep 1` waits out the SUPER/ALT
+      # release, which counts as input.
+      bindr = [
+        (
+          if config.var.sleepAfterScreenOff == null then
+            "SUPER+ALT,h,spawn,systemctl ${config.var.idleSleep}"
+          else
+            "SUPER+ALT,h,spawn_shell,sleep 1; systemctl --user kill --kill-whom=main --signal=USR1 swayidle.service"
+        )
+      ];
       mousebind = [
         "SUPER,btn_left,moveresize,curmove"
         "SUPER,btn_right,moveresize,curresize"

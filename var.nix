@@ -81,10 +81,11 @@ in
       type = types.bool;
       default = false;
     };
-    # Turn the screens off after 5 idle minutes, before idle sleep.
-    idleScreenOff = mkOption {
-      type = types.bool;
-      default = true;
+    # A systemd duration: sleep this long after the screens go off, and SUPER+ALT+h turns the screens
+    # off instead of sleeping. Unset, idle sleep runs after 15 idle minutes and SUPER+ALT+h sleeps at once.
+    sleepAfterScreenOff = mkOption {
+      type = types.nullOr types.str;
+      default = null;
     };
     # systemctl verb for idle sleep and the sleep keybind; suspend-then-hibernate waits Sleep.HibernateDelaySec before hibernating.
     idleSleep = mkOption {
