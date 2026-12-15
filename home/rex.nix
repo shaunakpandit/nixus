@@ -70,6 +70,12 @@ in
         rex.bind("ctrl+a>" .. number, "client.tab.goto", { index = number + 1 })
       end
 
+      -- Splits toward hjkl (AeroSpace keeps cmd+shift+hjkl for moving windows).
+      rex.bind("cmd+ctrl+h", "pane.split", { direction = "left" })
+      rex.bind("cmd+ctrl+j", "pane.split", { direction = "down" })
+      rex.bind("cmd+ctrl+k", "pane.split", { direction = "up" })
+      rex.bind("cmd+ctrl+l", "pane.split", { direction = "right" })
+
       -- tmux swap-window -1/+1
       rex.bind("ctrl+shift+h", "client.tab.move.backward")
       rex.bind("ctrl+shift+l", "client.tab.move.forward")

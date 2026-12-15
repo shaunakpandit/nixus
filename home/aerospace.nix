@@ -3,7 +3,6 @@
 {
   config,
   lib,
-  pkgs,
   ...
 }:
 let
@@ -56,11 +55,9 @@ in
         cmd-shift-g = open "${config.programs.ghostty.package}/Applications/Ghostty.app";
         cmd-shift-b = open "/Applications/Zen.app";
         cmd-shift-t = open "/Applications/Microsoft Teams.app";
-        cmd-shift-d = open "${pkgs.beekeeper-studio}/Applications/Beekeeper Studio.app";
 
         cmd-slash = "layout tiles horizontal vertical";
         cmd-comma = "layout accordion horizontal vertical";
-        cmd-t = "layout floating tiling";
 
         cmd-h = "focus left";
         cmd-j = "focus down";
@@ -95,10 +92,6 @@ in
         # Reset the layout
         r = [
           "flatten-workspace-tree"
-          "mode main"
-        ];
-        f = [
-          "layout floating tiling"
           "mode main"
         ];
         backspace = [
