@@ -76,8 +76,8 @@ in
       rex.bind("cmd+ctrl+k", "pane.split", { direction = "up" })
       rex.bind("cmd+ctrl+l", "pane.split", { direction = "right" })
 
-      -- Replaces Rex's default next-tab key; shift+cmd+] and C-a n still go to the next tab.
-      rex.bind("ctrl+tab", "client.tab.new")
+      -- zsh's fzf file picker moves to alt+t for this (home/shell/shell.nix).
+      rex.bind("ctrl+t", "client.tab.new")
 
       -- tmux swap-window -1/+1
       rex.bind("ctrl+shift+h", "client.tab.move.backward")
