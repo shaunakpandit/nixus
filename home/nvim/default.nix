@@ -61,22 +61,28 @@
 
       # nvim-lspconfig supplies each server's config (its lsp/<name>.lua); this only enables them.
       lsp.lspconfig.enable = true;
-      lsp.servers = lib.genAttrs [
-        "bashls"
-        "gopls"
-        "lua_ls"
-        "texlab"
-        "vtsls"
-        "intelephense"
-        "rust_analyzer"
-        "helm_ls"
-        "roslyn_ls"
-        "cssls"
-        "nil_ls"
-        "superhtml"
-        "basedpyright"
-        "markdown_oxide"
-      ] (_: { });
+      lsp.servers =
+        lib.genAttrs [
+          "bashls"
+          "gopls"
+          "lua_ls"
+          "texlab"
+          "vtsls"
+          "intelephense"
+          "rust_analyzer"
+          "helm_ls"
+          "roslyn_ls"
+          "cssls"
+          "nil_ls"
+          "superhtml"
+          "basedpyright"
+          "markdown_oxide"
+        ] (_: { })
+        // {
+          # Without a project root it indexes the working directory; from ~ that walks into the Proton
+          # Drive FUSE mount, where its reads hang unkillable and block hibernate.
+          markdown_oxide.workspace_required = true;
+        };
 
       treesitter = {
         enable = true;
