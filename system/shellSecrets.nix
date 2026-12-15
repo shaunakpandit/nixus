@@ -6,6 +6,9 @@ let
     PLEX_TOKEN = "plex_token";
     ARR_USERNAME = "arr_username";
     ARR_PASSWORD = "arr_password";
+    IPTV_USERNAME = "iptv_username";
+    IPTV_PASSWORD = "iptv_password";
+    IPTV_URL = "iptv_url";
   };
 in
 {
