@@ -164,8 +164,7 @@ in
       "docker-dispatcharr.service"
       "plex.service"
     ];
-    wantedBy = [ "multi-user.target" ];
-    # Picks up channels Dispatcharr's own daily refresh added.
+    # Daily, for channels Dispatcharr's own refresh added.
     startAt = "*-*-* 05:00:00";
     path = with pkgs; [
       curl
@@ -177,4 +176,7 @@ in
     };
     inherit script;
   };
+  # Also shortly after boot or a rebuild, from the timer: started directly, the first run (which waits out
+  # Dispatcharr's database setup) would hold up the rebuild.
+  systemd.timers.dispatcharr-sync.timerConfig.OnActiveSec = "2min";
 }
