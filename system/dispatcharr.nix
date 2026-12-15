@@ -95,18 +95,20 @@ let
       "$(jq -c '{account_type: "XC", password, auto_enable_new_groups_live: false, enable_vod: false}' <<< "$provider")")
 
     # Sports groups on, with channels created automatically, numbered from 1, 1001, 2001... in group-id order
-    # so a group's numbers survive the provider adding groups. Everything else off.
-    groups=$(api GET /channels/groups/)
+    # so a group's numbers survive the provider adding groups. Everything else off. The provider heads each group
+    # with "###### NAME ######" entries, which would become channels.
+    # The provider's ~800 groups overflow a command-line argument, so JSON goes through stdin.
     current=$(api GET "/m3u/accounts/$account/" | jq '.channel_groups | sort_by(.channel_group)
-      | map({channel_group, enabled, auto_channel_sync, auto_sync_channel_start})')
-    desired=$(jq --argjson groups "$groups" --arg sports '${sports}' '
-      ($groups | map({key: (.id | tostring), value: .name}) | from_entries) as $names
-      | map(.wanted = ($names[.channel_group | tostring] // "" | test($sports; "i")))
+      | map({channel_group, enabled, auto_channel_sync, auto_sync_channel_start, custom_properties: (.custom_properties // {})})')
+    desired=$({ api GET /channels/groups/; printf '%s\n' "$current"; } | jq -s --arg sports '${sports}' '
+      (.[0] | map({key: (.id | tostring), value: .name}) | from_entries) as $names
+      | .[1] | map(.wanted = ($names[.channel_group | tostring] // "" | test($sports; "i")))
       | (map(select(.wanted)) | to_entries | map({key: (.value.channel_group | tostring), value: (1 + .key * 1000)})
          | from_entries) as $starts
       | map({channel_group, enabled: .wanted, auto_channel_sync: .wanted,
-             auto_sync_channel_start: ($starts[.channel_group | tostring] // .auto_sync_channel_start)})' <<< "$current")
-    if ! jq -en --argjson current "$current" --argjson desired "$desired" '$current == $desired' >/dev/null; then
+             auto_sync_channel_start: ($starts[.channel_group | tostring] // .auto_sync_channel_start),
+             custom_properties: (.custom_properties + if .wanted then {name_match_exclude_regex: "^#"} else {} end)})')
+    if ! printf '%s\n' "$current" "$desired" | jq -se '.[0] == .[1]' >/dev/null; then
       jq '{group_settings: map(with_entries(select(.value != null)))}' <<< "$desired" | api PATCH "/m3u/accounts/$account/group-settings/" --data @- >/dev/null
       api POST "/m3u/refresh/$account/" >/dev/null
     fi
