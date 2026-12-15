@@ -1,5 +1,10 @@
 # Shared with the claudebox VM (system/claudebox.nix).
-{ config, lib, ... }:
+{
+  config,
+  lib,
+  pkgs,
+  ...
+}:
 let
   inherit (config.lib) theme;
   color = slot: config.lib.stylix.colors.withHashtag.${slot};
@@ -7,8 +12,32 @@ let
   primary = color (theme.ansi."6" or "base0C");
   secondary = color (theme.ansi."5" or "base0E");
   background = color "base00";
+  # Opens today's note in ~/notes/daily, starting it with yesterday's unchecked todos. Also bound in
+  # Rex (home/rex.nix), so it's a command on PATH rather than a popup script.
+  dailyNote = pkgs.writeShellApplication {
+    name = "daily-note";
+    runtimeInputs = with pkgs; [
+      coreutils
+      gawk
+      gnugrep
+    ];
+    text = ''
+      cd "$HOME/notes/daily"
+      filename="$(date +%Y-%m-%d).md"
+      if [ ! -f "$filename" ]; then
+        printf "# %s\n\n## Todo\n\n" "''${filename%.md}" > "$filename"
+        previous="$(printf '%s\n' [0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9].md | sort -r | grep -x -A1 "$filename" | tail -n +2)"
+        if [ -n "$previous" ]; then
+          awk '/^## Todo/ { in_todos = 1; next } /^## / { in_todos = 0 } in_todos && /^- \[ \]/' "$previous" >> "$filename"
+        fi
+      fi
+      exec nvim "$filename"
+    '';
+  };
 in
 {
+  home.packages = [ dailyNote ];
+
   # A running server rereads it, so `rb` and the theme toggle apply without restarting tmux.
   xdg.configFile."tmux/tmux.conf".onChange =
     "${lib.getExe config.programs.tmux.package} source-file ${config.xdg.configHome}/tmux/tmux.conf 2> /dev/null || true";
@@ -74,26 +103,7 @@ in
 
       bind b display-popup -w 90% -h 90% -E 'nvim +DBUI'
 
-      bind k display-popup -w 75% -h 75% -d "~/notes/daily" -E '
-        filename="$(date +%Y-%m-%d).md"
-        title="''${filename%.md}"
-
-        if [ ! -f "$filename" ]; then
-          printf "# %s\n\n## Todo\n\n" "$title" > "$filename"
-
-          prev_file="$(ls -1 *.md 2>/dev/null | grep -E "^[0-9]{4}-[0-9]{2}-[0-9]{2}\.md$" | sort -r | grep -A999 "^$filename$" | tail -n +2 | head -n1)"
-
-          if [ -n "$prev_file" ] && [ -f "$prev_file" ]; then
-            awk "
-              /^## Todo/ { in_todos=1; next }
-              /^## / { in_todos=0 }
-              in_todos && /^- \[ \]/ { print }
-            " "$prev_file" >> "$filename"
-          fi
-        fi
-
-        exec nvim "$filename"
-      '
+      bind k display-popup -w 75% -h 75% -E daily-note
 
       bind u display-popup -w 75% -h 75% -d "~/notes/daily" -E "sh -c 'file=\$(fzf --reverse); [ -n \"\$file\" ] && nvim \"\$file\"'"
 
