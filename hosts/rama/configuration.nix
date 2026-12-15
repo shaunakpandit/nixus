@@ -24,6 +24,7 @@ in
     ../../system/slskd.nix
     ../../system/plexIpv6.nix
     ../../system/nas.nix
+    ../../system/shellSecrets.nix
     ../../containers/unbound.nix
     ../../containers/pihole.nix
     ../../containers/glance-remote.nix
