@@ -317,6 +317,7 @@ in
       run ${defaults} Workspace.terminalPaddingY -float ${toString (lib.head (lib.toList ghostty.settings.window-padding-y))}
       # Ghostty's window-padding-color = extend
       run ${defaults} Workspace.terminalPaddingColor -string extend-always
+      run ${defaults} Workspace.tabBarEdge -string bottom
       # Stands in for the tmux status bar's PREFIX indicator.
       run ${defaults} Workspace.showsKeySequenceHints -bool true
     ''
