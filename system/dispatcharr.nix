@@ -1,0 +1,180 @@
+# Dispatcharr: the IPTV provider's sports channels as a virtual HDHomeRun tuner in Plex Live TV.
+# dispatcharr-sync configures both sides through their APIs on boot and daily, checking before it writes:
+# Dispatcharr's admin (the nixarr login), the provider's guide and Xtream account, only the groups matching
+# `sports`, then Plex's tuner, DVR, and channel map. Web UI at :9191.
+{
+  config,
+  lib,
+  pkgs,
+  ...
+}:
+let
+  port = 9191;
+  dispatcharr = "http://127.0.0.1:${toString port}";
+  # Case-insensitive, matched against the provider's group names.
+  sports = "sport|espn|nfl|nba|nhl|mlb|ncaa|ufc|ppv|soccer|football|dazn";
+  secrets = [
+    "iptv_url"
+    "iptv_username"
+    "iptv_password"
+    "plex_token"
+  ];
+  secret = name: config.sops.secrets.${name}.path;
+
+  script = ''
+    set -euo pipefail
+    # curl that, on an HTTP error, also prints the reply: a bare "400" hides the validation message.
+    request() {
+      local response
+      if ! response=$(curl --fail-with-body -sS "$@"); then
+        echo "$response" >&2
+        return 1
+      fi
+      printf '%s\n' "$response"
+    }
+
+    login=/data/.secret/nixarr-login
+    if [ ! -r "$login" ]; then
+      echo "no $login; skipping Dispatcharr (see nixarrSync.nix)" >&2
+      exit 0
+    fi
+    { read -r username; read -r password; } < "$login"
+    credentials=$(jq -n --arg username "$username" --arg password "$password" '{$username, $password}')
+
+    # The container initialises Postgres on first start, so the API comes up well after the unit does.
+    until curl -fsS -o /dev/null ${dispatcharr}/api/accounts/initialize-superuser/; do sleep 5; done
+    if ! curl -fsS ${dispatcharr}/api/accounts/initialize-superuser/ | jq -e .superuser_exists >/dev/null; then
+      request -H 'Content-Type: application/json' --data "$credentials" \
+        ${dispatcharr}/api/accounts/initialize-superuser/ >/dev/null
+    fi
+    token=$(request -H 'Content-Type: application/json' --data "$credentials" ${dispatcharr}/api/accounts/token/ | jq -r .access)
+    api() { # <method> <path> [curl args...]
+      local method=$1 path=$2
+      shift 2
+      request -X "$method" -H "Authorization: Bearer $token" -H 'Content-Type: application/json' \
+        "${dispatcharr}/api$path" "$@"
+    }
+
+    server=$(< ${secret "iptv_url"})
+    provider=$(jq -n --arg server "''${server%/}" --rawfile username ${secret "iptv_username"} \
+      --rawfile password ${secret "iptv_password"} \
+      '{server: $server, username: ($username | rtrimstr("\n")), password: ($password | rtrimstr("\n"))}')
+
+    # The guide first: auto-created channels take theirs from guide data loaded before the M3U refresh.
+    if ! api GET /epg/sources/ | jq -e 'any(.[]; .name == "iptv")' >/dev/null; then
+      jq '{name: "iptv", source_type: "xmltv", is_active: true, refresh_interval: 24,
+           url: "\(.server)/xmltv.php?username=\(.username | @uri)&password=\(.password | @uri)"}' <<< "$provider" \
+        | api POST /epg/sources/ --data @- >/dev/null
+    fi
+
+    # Creating an Xtream account fetches its groups; new ones stay off until they match `sports`.
+    account=$(api GET /m3u/accounts/ | jq 'first(.[] | select(.name == "iptv") | .id) // empty')
+    if [ -z "$account" ]; then
+      account=$(jq '{name: "iptv", account_type: "XC", server_url: .server, username, password, is_active: true,
+                     refresh_interval: 24, auto_enable_new_groups_live: false, enable_vod: false}' <<< "$provider" \
+        | api POST /m3u/accounts/ --data @- | jq .id)
+    fi
+
+    # Sports groups on, with channels created automatically, numbered from 1, 1001, 2001... in group-id order
+    # so a group's numbers survive the provider adding groups. Everything else off.
+    groups=$(api GET /channels/groups/)
+    current=$(api GET "/m3u/accounts/$account/" | jq '.channel_groups | sort_by(.channel_group)
+      | map({channel_group, enabled, auto_channel_sync, auto_sync_channel_start})')
+    desired=$(jq --argjson groups "$groups" --arg sports '${sports}' '
+      ($groups | map({key: (.id | tostring), value: .name}) | from_entries) as $names
+      | map(.wanted = ($names[.channel_group | tostring] // "" | test($sports; "i")))
+      | (map(select(.wanted)) | to_entries | map({key: (.value.channel_group | tostring), value: (1 + .key * 1000)})
+         | from_entries) as $starts
+      | map({channel_group, enabled: .wanted, auto_channel_sync: .wanted,
+             auto_sync_channel_start: ($starts[.channel_group | tostring] // .auto_sync_channel_start)})' <<< "$current")
+    if ! jq -en --argjson current "$current" --argjson desired "$desired" '$current == $desired' >/dev/null; then
+      jq '{group_settings: map(with_entries(select(.value != null)))}' <<< "$desired" | api PATCH "/m3u/accounts/$account/group-settings/" --data @- >/dev/null
+      api POST "/m3u/refresh/$account/" >/dev/null
+    fi
+
+    hdhr=${dispatcharr}/hdhr
+    # The refresh runs in the background; give it ten minutes to create the channels.
+    for _ in $(seq 120); do
+      [ "$(request $hdhr/lineup.json | jq length)" -gt 0 ] && break
+      sleep 5
+    done
+    numbers=$(request $hdhr/lineup.json | jq -c 'map(.GuideNumber)')
+    if [ "$numbers" = "[]" ]; then
+      echo "Dispatcharr has no channels: check the account at :${toString port} (provider login, sports groups)" >&2
+      exit 1
+    fi
+
+    plex() { # <method> <path> [curl args...]
+      local method=$1 path=$2
+      shift 2
+      request -X "$method" -H "X-Plex-Token: $(< ${secret "plex_token"})" -H 'Accept: application/json' \
+        "http://127.0.0.1:32400$path" "$@"
+    }
+    device_id=$(request $hdhr/discover.json | jq -r .DeviceID)
+    find_dvr() {
+      plex GET /livetv/dvrs | jq -c --arg id "$device_id" \
+        'first(.MediaContainer.Dvr[]? | select(any(.Device[]?; .uuid | endswith($id)))) // empty'
+    }
+    dvr=$(find_dvr)
+    if [ -z "$dvr" ]; then
+      plex POST /media/grabbers/devices -G --data-urlencode "uri=$hdhr" >/dev/null
+      uuid=$(plex GET /media/grabbers/devices | jq -r --arg id "$device_id" \
+        'first(.MediaContainer.Device[] | select(.uuid | endswith($id)) | .uuid)')
+      lineup=$(jq -rn --arg guide ${dispatcharr}/output/epg '"lineup://tv.plex.providers.epg.xmltv/\($guide | @uri)#Dispatcharr"')
+      plex POST /livetv/dvrs -G --data-urlencode "device=$uuid" --data-urlencode "lineup=$lineup" \
+        --data-urlencode lineupTitle=Dispatcharr --data-urlencode country=usa --data-urlencode language=eng >/dev/null
+      dvr=$(find_dvr)
+    fi
+    device_key=$(jq -r --arg id "$device_id" '.Device[] | select(.uuid | endswith($id)) | .key' <<< "$dvr")
+
+    # Enable every Dispatcharr channel. Its guide ids are the channel numbers, so each maps to itself.
+    plex POST "/media/grabbers/devices/$device_key/scan" >/dev/null
+    channelmap=$(jq -r '["channelsEnabled=\(join(",") | @uri)"]
+      + map("channelMappingByKey%5B\(@uri)%5D=\(@uri)&channelMapping%5B\(@uri)%5D=\(@uri)") | join("&")' <<< "$numbers")
+    plex PUT "/media/grabbers/devices/$device_key/channelmap?$channelmap" >/dev/null
+    plex POST "/livetv/dvrs/$(jq -r .key <<< "$dvr")/reloadGuide" >/dev/null
+  '';
+in
+{
+  sops.secrets = lib.genAttrs secrets (_: { });
+
+  systemd.tmpfiles.rules = [ "d ${config.nixarr.stateDir}/dispatcharr 0700 root root -" ];
+
+  virtualisation.oci-containers.containers.dispatcharr = {
+    image = "ghcr.io/dispatcharr/dispatcharr:latest";
+    pull = "always";
+    # Streams pass through untranscoded; Plex transcodes for each client.
+    environment = {
+      DISPATCHARR_ENV = "aio";
+      REDIS_HOST = "localhost";
+      CELERY_BROKER_URL = "redis://localhost:6379/0";
+    };
+    ports = [ "${toString port}:${toString port}" ];
+    volumes = [ "${config.nixarr.stateDir}/dispatcharr:/data" ];
+  };
+
+  systemd.services.dispatcharr-sync = {
+    description = "Configure Dispatcharr's sports channels and their Plex tuner";
+    after = [
+      "docker-dispatcharr.service"
+      "plex.service"
+      "sops-install-secrets.service"
+    ];
+    wants = [
+      "docker-dispatcharr.service"
+      "plex.service"
+    ];
+    wantedBy = [ "multi-user.target" ];
+    # Picks up channels Dispatcharr's own daily refresh added.
+    startAt = "*-*-* 05:00:00";
+    path = with pkgs; [
+      curl
+      jq
+    ];
+    serviceConfig = {
+      Type = "oneshot";
+      TimeoutStartSec = "20min";
+    };
+    inherit script;
+  };
+}

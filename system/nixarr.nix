@@ -176,6 +176,7 @@ in
   imports = [
     inputs.nixarr.nixosModules.default
     ./nixarrSync.nix
+    ./dispatcharr.nix
   ];
 
   # wg.conf holds the WireGuard private key; a plain `cp` left it world-readable.
