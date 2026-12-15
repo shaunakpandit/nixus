@@ -11,8 +11,12 @@
 let
   port = 9191;
   dispatcharr = "http://127.0.0.1:${toString port}";
-  # Case-insensitive, matched against the provider's group names.
-  sports = "sport|espn|nfl|nba|nhl|mlb|ncaa|ufc|ppv|soccer|football|dazn";
+  # Matched against the provider's group names, of ~800 groups with 50,000 channels. The US 24/7 sports networks
+  # plus the main leagues' game slots: ~460 channels. "PPV" groups are event slots named for what's on, without
+  # guide data; ESPN+ and FLO alone hold 2,900 of them, too many for Plex's guide.
+  sports = "^US\\| (SPORT|NFL PPV|NBA PPV|NHL PPV|MLB PPV|NCAAF PPV|NCAAB PPV|UFC PPV)";
+  # The plan's connection limit; Dispatcharr shows Plex this many tuners.
+  maxStreams = 1;
   secrets = [
     "iptv_url"
     "iptv_username"
@@ -71,7 +75,8 @@ let
     account=$(api GET /m3u/accounts/ | jq 'first(.[] | select(.name == "iptv") | .id) // empty')
     if [ -z "$account" ]; then
       account=$(jq '{name: "iptv", account_type: "XC", server_url: .server, username, password, is_active: true,
-                     refresh_interval: 24, auto_enable_new_groups_live: false, enable_vod: false}' <<< "$provider" \
+                     max_streams: ${toString maxStreams}, refresh_interval: 24, auto_enable_new_groups_live: false,
+                 enable_vod: false}' <<< "$provider" \
         | api POST /m3u/accounts/ --data @- | jq .id)
     fi
 
