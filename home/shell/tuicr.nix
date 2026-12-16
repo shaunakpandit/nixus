@@ -6,33 +6,38 @@
   ...
 }:
 let
-  colors = config.lib.stylix.colors;
-  c = colors.withHashtag;
+  c = config.lib.stylix.colors.withHashtag;
+  followsTerminal = config.lib ? partner; # home/followTerminal.nix
   # tuicr's ProjectDirs data dir, which holds its saved reviews.
   data =
     if pkgs.stdenv.hostPlatform.isDarwin then
       "${config.home.homeDirectory}/Library/Application Support/tuicr"
     else
       "${config.xdg.dataHome}/tuicr";
-  # Diff line backgrounds: an accent faded into the background, like GitHub's red and green rows.
-  tint =
-    accent:
-    "#"
-    +
-      lib.concatMapStrings
-        (
-          channel:
-          let
-            value = name: lib.toInt colors."${name}-rgb-${channel}";
-            mixed = builtins.floor (value "base00" * 0.8 + value accent * 0.2 + 0.5);
-          in
-          lib.fixedWidthString 2 "0" (lib.toLower (lib.toHexString mixed))
-        )
-        [
-          "r"
-          "g"
-          "b"
-        ];
+  # Fixed green and red: many themes' base0B and base08 are other accents (purples in the proton ones).
+  # tuicr marks changed words by moving the line's background 30% toward `add` or `delete`, so brighter
+  # ones there would wash out the text.
+  diff =
+    {
+      dark = {
+        add = "#2ea043";
+        addBackground = "#0d2a15";
+        delete = "#e5484d";
+        deleteBackground = "#331214";
+      };
+      light = {
+        add = "#1a7f37";
+        addBackground = "#c4efc9";
+        delete = "#cf222e";
+        deleteBackground = "#f8d4d4";
+      };
+    }
+    .${config.stylix.polarity};
+  # stylix's bat theme, so code is highlighted in the palette too, with comments (base03) brightened:
+  # they would vanish on the diff backgrounds.
+  syntaxTheme = pkgs.runCommand "tuicr-stylix.tmTheme" { } ''
+    sed 's/${c.base03}/${c.base04}/g' ${config.programs.bat.themes.base16-stylix.src} > $out
+  '';
 in
 {
   # Lets Claude open tuicr in a Rex or tmux pane to review its changes, then read your comments back.
@@ -64,7 +69,8 @@ in
   programs.tuicr = {
     enable = true;
     settings = {
-      theme = "stylix";
+      # Set, it would override the theme per background.
+      theme = lib.mkIf (!followsTerminal) "stylix";
       # The first type is the default; listing tuicr's built-in untyped `none` first keeps plain comments the default.
       # Definitions go in the legend of the markdown handed to an agent.
       comment_types = [
@@ -72,12 +78,12 @@ in
         {
           id = "question";
           definition = "answer the question, change nothing";
-          color = c.base0E;
+          color = if followsTerminal then "magenta" else c.base0E;
         }
         {
           id = "todo";
           definition = "a change that must be made";
-          color = c.base08;
+          color = if followsTerminal then "red" else c.base08;
         }
       ];
     };
@@ -88,21 +94,20 @@ in
       fg_secondary = c.base04;
       fg_dim = c.base03;
 
-      diff_add = c.base0B;
-      diff_add_bg = tint "base0B";
-      diff_del = c.base08;
-      diff_del_bg = tint "base08";
+      diff_add = diff.add;
+      diff_add_bg = diff.addBackground;
+      diff_del = diff.delete;
+      diff_del_bg = diff.deleteBackground;
       diff_context = c.base05;
       diff_hunk_header = c.base0D;
       expanded_context_fg = c.base03;
-      syntax_add_bg = tint "base0B";
-      syntax_del_bg = tint "base08";
-      # stylix's bat theme, so code is highlighted in the palette too.
-      syntax_theme = "${config.programs.bat.themes.base16-stylix.src}";
+      syntax_add_bg = diff.addBackground;
+      syntax_del_bg = diff.deleteBackground;
+      syntax_theme = "${syntaxTheme}";
 
-      file_added = c.base0B;
+      file_added = diff.add;
       file_modified = c.base0A;
-      file_deleted = c.base08;
+      file_deleted = diff.delete;
       file_renamed = c.base0E;
       reviewed = c.base0B;
       pending = c.base0A;

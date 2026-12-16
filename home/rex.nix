@@ -5,10 +5,8 @@
 {
   inputs,
   config,
-  osConfig,
   lib,
   pkgs,
-  extendModules,
   ...
 }:
 let
@@ -86,29 +84,20 @@ let
         cursorText = rgb (ghosttyColors.cursor-text or ghosttyColors.background);
         selectionBackground = rgb ghosttyColors.selection-background;
         selectionForeground = rgb ghosttyColors.selection-foreground;
-        paletteBase = extendedPalette;
+        # With the diff tints Claude Code's theme looks up (home/shell/claudeCodeHost.nix).
+        paletteBase = extendedPalette // lib.mapAttrs (_: rgb) styled.lib.claudeTints;
         paletteOverrides = { };
         paletteGenerate = false;
         paletteHarmonious = false;
       };
     };
-  # var.theme and its dark/light partner (themes/pairs.nix), so Rex switches with the system appearance
-  # the way the bar's toggle switches on Linux (home/themeToggle.nix).
-  partner =
-    (extendModules {
-      modules = [
-        (import ../themes/partner.nix {
-          inherit lib;
-          themes = osConfig.lib.themes;
-          inherit (config.var) theme;
-        })
-      ];
-    }).config;
+  # var.theme and its dark/light partner (home/followTerminal.nix), so Rex switches with the system
+  # appearance the way the bar's toggle switches on Linux (home/themeToggle.nix).
   customThemes = pkgs.writeText "rex-custom-themes.json" (
     builtins.toJSON (
       map customTheme [
         config
-        partner
+        config.lib.partner
       ]
     )
   );

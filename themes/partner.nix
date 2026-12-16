@@ -1,5 +1,5 @@
 # A home-manager module restyling stylix with the dark/light partner (themes/pairs.nix) of `theme`.
-# `themes` is osConfig.lib.themes. Used by the bar's toggle (home/themeToggle.nix) and Rex (home/rex.nix).
+# `themes` is osConfig.lib.themes. Used by the bar's toggle (home/themeToggle.nix) and home/followTerminal.nix.
 {
   lib,
   themes,

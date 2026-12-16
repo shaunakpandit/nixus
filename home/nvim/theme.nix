@@ -7,7 +7,8 @@
   ...
 }:
 let
-  inherit (config.lib.theme) nvim;
+  inherit (config.lib) theme;
+  inherit (theme) nvim;
   # The colorscheme code: ours below, or the base16 one nvf's theme module writes for stylix.
   luaConfigRC = config.programs.nvf.settings.vim.luaConfigRC;
   colorscheme = (luaConfigRC.colorscheme or luaConfigRC.theme).data;
@@ -20,10 +21,10 @@ lib.mkMerge [
     # derive their colors from it (bufferline) see the colorscheme.
     programs.nvf.settings =
       { lib, ... }:
-      {
-        vim = {
-          startPlugins = [ pkgs.vimPlugins.${nvim.plugin} ];
-          luaConfigRC.colorscheme = lib.nvim.dag.entryBefore [ "pluginConfigs" ] ''
+      let
+        load =
+          { nvim, polarity, ... }:
+          ''
             require(${builtins.toJSON nvim.module}).setup(${lib.nvim.lua.toLuaObject (nvim.options or { })})
             ${
               if nvim ? colorscheme then
@@ -31,9 +32,44 @@ lib.mkMerge [
               # The variant explicitly: black-metal otherwise follows 'background', which Neovim
               # sets from the terminal's color and so can disagree with the theme mid-switch.
               else
-                "require(${builtins.toJSON nvim.module}).load(nil, ${builtins.toJSON config.lib.theme.polarity})"
+                "require(${builtins.toJSON nvim.module}).load(nil, ${builtins.toJSON polarity})"
             }
           '';
+        # Neovim sets 'background' from the terminal's color, at startup and whenever it changes.
+        followTerminal = partner: ''
+          local function follow_terminal()
+            if vim.o.background == ${builtins.toJSON partner.polarity} then
+              ${load partner}
+            else
+              ${load theme}
+            end
+            -- Else Neovim answers a change by loading the plugin's stock file of this name.
+            vim.g.colors_name = nil
+            -- The plugin sets 'background' from its script, which Neovim takes for the user's choice and
+            -- stops following the terminal. Set from a callback, it counts as Neovim's own.
+            vim.schedule(function() vim.o.background = vim.o.background end)
+          end
+          follow_terminal()
+          vim.api.nvim_create_autocmd("OptionSet", {
+            group = vim.api.nvim_create_augroup("follow_terminal", { clear = true }),
+            pattern = "background",
+            callback = function()
+              if vim.v.option_old ~= vim.v.option_new then
+                follow_terminal()
+                -- For plugins that derive their colors from the colorscheme (bufferline).
+                vim.api.nvim_exec_autocmds("ColorScheme", {})
+              end
+            end,
+          })
+        '';
+      in
+      {
+        vim = {
+          startPlugins = [ pkgs.vimPlugins.${nvim.plugin} ];
+          luaConfigRC.colorscheme = lib.nvim.dag.entryBefore [ "pluginConfigs" ] (
+            # home/followTerminal.nix
+            if config.lib ? partner then followTerminal config.lib.partner.lib.theme else load theme
+          );
         };
       };
   })
