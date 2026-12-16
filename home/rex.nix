@@ -318,6 +318,12 @@ in
       # Ghostty's window-padding-color = extend
       run ${defaults} Workspace.terminalPaddingColor -string extend-always
       run ${defaults} Workspace.tabBarEdge -string bottom
+      # Ghostty's macos-titlebar-style = hidden: no toolbar or window buttons until Reveal Toolbar.
+      run ${defaults} Workspace.toolbarBehavior -string hidden
+      # Pane headers only while the pointer is over the pane; Rex stores both keys for this.
+      run ${defaults} Workspace.paneHeaderVisibility -string onHover
+      run ${defaults} Workspace.showsPaneHeaders -bool false
+      run ${defaults} Workspace.focusFollowsMouse -bool true
       # Focus shows as an outline instead of fading the other panes. Cyan is the ANSI slot tmux's
       # status bar highlights with (primary in home/shell/tmux.nix), so it follows the theme.
       run ${defaults} Workspace.fadesInactivePanes -bool false
