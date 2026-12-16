@@ -83,9 +83,7 @@ let
       }
     ]
   );
-  # Rex for Mac keeps appearance in its preferences, not init.lua. Each key is written on its own:
-  # `defaults import` (targets.darwin.defaults) would replace the whole domain, sessions included.
-  defaults = "/usr/bin/defaults write com.superlogical.rex";
+  ghosttySetting = name: lib.head (lib.toList ghostty.settings.${name});
 in
 {
   imports = [ inputs.rex.homeManagerModules.default ];
@@ -304,33 +302,37 @@ in
   xdg.configFile."rex/init.lua".onChange =
     "${lib.getExe config.programs.rex.package} config reload > /dev/null 2>&1 || true";
 
-  # Rex for Mac's appearance, from stylix by way of its Ghostty target, so Rex looks like Ghostty
-  # and follows var.theme and var.font. Rex reads these when it starts.
-  home.activation.rexAppearance = lib.mkIf pkgs.stdenv.hostPlatform.isDarwin (
+  # Rex for Mac keeps its appearance in its preferences, not init.lua: here from stylix by way of its
+  # Ghostty target, so Rex looks like Ghostty and follows var.theme and var.font. Rex reads these
+  # when it starts. `defaults import` merges, so Rex's other preferences stay.
+  targets.darwin.defaults."com.superlogical.rex" = lib.mkIf pkgs.stdenv.hostPlatform.isDarwin {
+    "Workspace.darkThemeID" = themeId;
+    "Workspace.lightThemeID" = themeId;
+    "Workspace.terminalFontName" = config.stylix.fonts.monospace.name;
+    "Workspace.terminalFontPointSize" = ghosttySetting "font-size";
+    "Workspace.terminalPaddingX" = ghosttySetting "window-padding-x";
+    "Workspace.terminalPaddingY" = ghosttySetting "window-padding-y";
+    # Ghostty's window-padding-color = extend
+    "Workspace.terminalPaddingColor" = "extend-always";
+    "Workspace.tabBarEdge" = "bottom";
+    # Ghostty's macos-titlebar-style = hidden: no toolbar or window buttons until Reveal Toolbar.
+    "Workspace.toolbarBehavior" = "hidden";
+    # Pane headers only while the pointer is over the pane; Rex stores both keys for this.
+    "Workspace.paneHeaderVisibility" = "onHover";
+    "Workspace.showsPaneHeaders" = false;
+    "Workspace.focusFollowsMouse" = true;
+    # Focus shows as an outline instead of fading the other panes. Cyan is the ANSI slot tmux's
+    # status bar highlights with (primary in home/shell/tmux.nix), so it follows the theme.
+    "Workspace.fadesInactivePanes" = false;
+    "Workspace.showsActivePaneBorder" = true;
+    "Workspace.activePaneBorderColor" = "cyan";
+    # Stands in for the tmux status bar's PREFIX indicator.
+    "Workspace.showsKeySequenceHints" = true;
+  };
+  # The theme list is binary data, which targets.darwin.defaults can't write.
+  home.activation.rexTheme = lib.mkIf pkgs.stdenv.hostPlatform.isDarwin (
     lib.hm.dag.entryAfter [ "writeBoundary" ] ''
-      run ${defaults} Workspace.customThemes -data "$(/usr/bin/xxd -p ${customThemes} | /usr/bin/tr -d '\n')"
-      run ${defaults} Workspace.darkThemeID -string ${themeId}
-      run ${defaults} Workspace.lightThemeID -string ${themeId}
-      run ${defaults} Workspace.terminalFontName -string ${lib.escapeShellArg config.stylix.fonts.monospace.name}
-      run ${defaults} Workspace.terminalFontPointSize -float ${toString (lib.head (lib.toList ghostty.settings.font-size))}
-      run ${defaults} Workspace.terminalPaddingX -float ${toString (lib.head (lib.toList ghostty.settings.window-padding-x))}
-      run ${defaults} Workspace.terminalPaddingY -float ${toString (lib.head (lib.toList ghostty.settings.window-padding-y))}
-      # Ghostty's window-padding-color = extend
-      run ${defaults} Workspace.terminalPaddingColor -string extend-always
-      run ${defaults} Workspace.tabBarEdge -string bottom
-      # Ghostty's macos-titlebar-style = hidden: no toolbar or window buttons until Reveal Toolbar.
-      run ${defaults} Workspace.toolbarBehavior -string hidden
-      # Pane headers only while the pointer is over the pane; Rex stores both keys for this.
-      run ${defaults} Workspace.paneHeaderVisibility -string onHover
-      run ${defaults} Workspace.showsPaneHeaders -bool false
-      run ${defaults} Workspace.focusFollowsMouse -bool true
-      # Focus shows as an outline instead of fading the other panes. Cyan is the ANSI slot tmux's
-      # status bar highlights with (primary in home/shell/tmux.nix), so it follows the theme.
-      run ${defaults} Workspace.fadesInactivePanes -bool false
-      run ${defaults} Workspace.showsActivePaneBorder -bool true
-      run ${defaults} Workspace.activePaneBorderColor -string cyan
-      # Stands in for the tmux status bar's PREFIX indicator.
-      run ${defaults} Workspace.showsKeySequenceHints -bool true
+      run /usr/bin/defaults write com.superlogical.rex Workspace.customThemes -data "$(/usr/bin/xxd -p ${customThemes} | /usr/bin/tr -d '\n')"
     ''
   );
 
