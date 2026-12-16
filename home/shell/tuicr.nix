@@ -8,6 +8,12 @@
 let
   colors = config.lib.stylix.colors;
   c = colors.withHashtag;
+  # tuicr's ProjectDirs data dir, which holds its saved reviews.
+  data =
+    if pkgs.stdenv.hostPlatform.isDarwin then
+      "${config.home.homeDirectory}/Library/Application Support/tuicr"
+    else
+      "${config.xdg.dataHome}/tuicr";
   # Diff line backgrounds: an accent faded into the background, like GitHub's red and green rows.
   tint =
     accent:
@@ -32,11 +38,21 @@ in
   # Lets Claude open tuicr in a Rex or tmux pane to review its changes, then read your comments back.
   # From the package's own source, so it always matches the installed binary.
   programs.claude-code.skills.tuicr = "${config.programs.tuicr.package.src}/skills/tuicr";
-  # The skill polls these while you review; both are read-only.
-  programs.claude-code.settings.permissions.allow = [
-    "Bash(tuicr review list:*)"
-    "Bash(tuicr review comments:*)"
-  ];
+  programs.claude-code.settings = {
+    # The skill polls these while you review; both only read reviews.
+    permissions.allow = [
+      "Bash(tuicr review list:*)"
+      "Bash(tuicr review comments:*)"
+    ];
+    # Every tuicr command, even `review list`, writes under its data dir, so the sandbox must allow it.
+    sandbox.filesystem.allowWrite = [ data ];
+    # The wrappers split a tmux pane or Rex block, whose sockets the sandbox blocks; each run still asks first.
+    sandbox.excludedCommands = [
+      "${config.programs.claude-code.configDir}/skills/tuicr/tuicr-wrapper*"
+    ];
+  };
+  # The sandbox can only open up a directory that exists.
+  systemd.user.tmpfiles.rules = lib.mkIf pkgs.stdenv.hostPlatform.isLinux [ "d ${data} - - - -" ];
 
   programs.tuicr = {
     enable = true;
