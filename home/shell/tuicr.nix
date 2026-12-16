@@ -58,13 +58,10 @@ in
     enable = true;
     settings = {
       theme = "stylix";
-      # The first type is the default. Definitions go in the legend of the markdown handed to an agent.
+      # The first type is the default; listing tuicr's built-in untyped `none` first keeps plain comments the default.
+      # Definitions go in the legend of the markdown handed to an agent.
       comment_types = [
-        {
-          id = "comment";
-          definition = "feedback to weigh; act on it or explain why not";
-          color = c.base0D;
-        }
+        { id = "none"; }
         {
           id = "question";
           definition = "answer the question, change nothing";
