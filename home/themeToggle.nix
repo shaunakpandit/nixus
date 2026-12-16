@@ -10,9 +10,7 @@
 }:
 let
   pairs = import ../themes/pairs.nix;
-  partners = pairs // lib.mapAttrs' (dark: light: lib.nameValuePair light dark) pairs;
   themes = osConfig.lib.themes;
-  partner = themes.${partners.${config.var.theme}};
   state = "\${XDG_STATE_HOME:-$HOME/.local/state}";
   hm = osConfig.home-manager;
 
@@ -65,14 +63,9 @@ in
     }
   ];
 
-  specialisation.theme-toggle.configuration = {
-    lib.theme = lib.mkForce partner;
-    stylix = {
-      base16Scheme = partner.scheme;
-      override = partner.colors;
-      inherit (partner) polarity;
-      image = partner.wallpaper.main;
-    };
+  specialisation.theme-toggle.configuration = import ../themes/partner.nix {
+    inherit lib themes;
+    inherit (config.var) theme;
   };
 
   mangobar.settings = {

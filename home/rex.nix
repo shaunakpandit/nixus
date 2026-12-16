@@ -5,17 +5,15 @@
 {
   inputs,
   config,
+  osConfig,
   lib,
   pkgs,
+  extendModules,
   ...
 }:
 let
-  inherit (config.lib) theme;
-  colors = config.lib.stylix.colors.withHashtag;
   ghostty = config.programs.ghostty;
 
-  # stylix's Ghostty theme plus the cursor and ANSI overrides home/ghostty.nix layers on top.
-  ghosttyColors = ghostty.themes.stylix // theme.ghostty;
   hex = value: lib.removePrefix "#" (lib.head (lib.toList value));
   # Rex stores colors as sRGB fractions.
   channels = red: green: blue: {
@@ -31,18 +29,6 @@ let
       channel = offset: lib.fromHexString (builtins.substring offset 2 (hex value));
     in
     channels (channel 0) (channel 2) (channel 4);
-  ansi = map (
-    entry:
-    let
-      index = lib.head (lib.splitString "=" entry);
-    in
-    rgb (
-      if theme.ansi ? ${index} then
-        colors.${theme.ansi.${index}}
-      else
-        lib.last (lib.splitString "=" entry)
-    )
-  ) ghostty.themes.stylix.palette;
   # Colors 16-255: xterm's standard 6x6x6 cube and gray ramp, as Rex fills them in for an imported theme.
   extendedPalette = lib.genAttrs (map toString (lib.range 16 255)) (
     name:
@@ -56,32 +42,75 @@ let
     else
       channels (cube ((index - 16) / 36)) (cube ((index - 16) / 6)) (cube (index - 16))
   );
-  # Fixed, so the dark and light theme settings keep pointing at it across rebuilds.
-  themeId = "custom-5A71C0DE-0000-4000-8000-000000000001";
-  # The record Rex writes to Workspace.customThemes when it imports a Ghostty theme file.
+  # Fixed per polarity, so Rex's dark and light theme settings keep pointing at them across rebuilds.
+  themeId =
+    polarity:
+    {
+      dark = "custom-5A71C0DE-0000-4000-8000-000000000001";
+      light = "custom-5A71C0DE-0000-4000-8000-000000000002";
+    }
+    .${polarity};
+  # The record Rex writes to Workspace.customThemes when it imports a Ghostty theme file, from a
+  # home-manager config's stylix Ghostty theme plus the cursor and ANSI overrides home/ghostty.nix adds.
+  customTheme =
+    styled:
+    let
+      inherit (styled.lib) theme;
+      colors = styled.lib.stylix.colors.withHashtag;
+      stylixTheme = styled.programs.ghostty.themes.stylix;
+      ghosttyColors = stylixTheme // theme.ghostty;
+      inherit (styled.stylix) polarity;
+    in
+    {
+      id = themeId polarity;
+      name = "stylix-${polarity}";
+      appearance = polarity;
+      createdAt = 0;
+      source.ghosttyFile.fileName = "stylix-${polarity}";
+      palette = {
+        ansi = map (
+          entry:
+          let
+            index = lib.head (lib.splitString "=" entry);
+          in
+          rgb (
+            if theme.ansi ? ${index} then
+              colors.${theme.ansi.${index}}
+            else
+              lib.last (lib.splitString "=" entry)
+          )
+        ) stylixTheme.palette;
+        background = rgb ghosttyColors.background;
+        foreground = rgb ghosttyColors.foreground;
+        cursor = rgb ghosttyColors.cursor-color;
+        cursorText = rgb (ghosttyColors.cursor-text or ghosttyColors.background);
+        selectionBackground = rgb ghosttyColors.selection-background;
+        selectionForeground = rgb ghosttyColors.selection-foreground;
+        paletteBase = extendedPalette;
+        paletteOverrides = { };
+        paletteGenerate = false;
+        paletteHarmonious = false;
+      };
+    };
+  # var.theme and its dark/light partner (themes/pairs.nix), so Rex switches with the system appearance
+  # the way the bar's toggle switches on Linux (home/themeToggle.nix).
+  partner =
+    (extendModules {
+      modules = [
+        (import ../themes/partner.nix {
+          inherit lib;
+          themes = osConfig.lib.themes;
+          inherit (config.var) theme;
+        })
+      ];
+    }).config;
   customThemes = pkgs.writeText "rex-custom-themes.json" (
-    builtins.toJSON [
-      {
-        id = themeId;
-        name = "stylix";
-        appearance = config.stylix.polarity;
-        createdAt = 0;
-        source.ghosttyFile.fileName = "stylix";
-        palette = {
-          inherit ansi;
-          background = rgb ghosttyColors.background;
-          foreground = rgb ghosttyColors.foreground;
-          cursor = rgb ghosttyColors.cursor-color;
-          cursorText = rgb (ghosttyColors.cursor-text or ghosttyColors.background);
-          selectionBackground = rgb ghosttyColors.selection-background;
-          selectionForeground = rgb ghosttyColors.selection-foreground;
-          paletteBase = extendedPalette;
-          paletteOverrides = { };
-          paletteGenerate = false;
-          paletteHarmonious = false;
-        };
-      }
-    ]
+    builtins.toJSON (
+      map customTheme [
+        config
+        partner
+      ]
+    )
   );
   ghosttySetting = name: lib.head (lib.toList ghostty.settings.${name});
 in
@@ -266,8 +295,8 @@ in
   # Ghostty target, so Rex looks like Ghostty and follows var.theme and var.font. Rex reads these
   # when it starts. `defaults import` merges, so Rex's other preferences stay.
   targets.darwin.defaults."com.superlogical.rex" = lib.mkIf pkgs.stdenv.hostPlatform.isDarwin {
-    "Workspace.darkThemeID" = themeId;
-    "Workspace.lightThemeID" = themeId;
+    "Workspace.darkThemeID" = themeId "dark";
+    "Workspace.lightThemeID" = themeId "light";
     "Workspace.terminalFontName" = config.stylix.fonts.monospace.name;
     "Workspace.terminalFontPointSize" = ghosttySetting "font-size";
     "Workspace.terminalPaddingX" = ghosttySetting "window-padding-x";

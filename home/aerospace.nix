@@ -58,6 +58,7 @@ in
 
         cmd-slash = "layout tiles horizontal vertical";
         cmd-comma = "layout accordion horizontal vertical";
+        cmd-t = "layout floating tiling";
 
         cmd-h = "focus left";
         cmd-j = "focus down";
@@ -92,6 +93,10 @@ in
         # Reset the layout
         r = [
           "flatten-workspace-tree"
+          "mode main"
+        ];
+        f = [
+          "layout floating tiling"
           "mode main"
         ];
         backspace = [
