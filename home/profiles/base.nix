@@ -5,6 +5,7 @@
     ../shell/shell.nix
     ../shell/utils.nix
     ../shell/dev.nix
+    ../shell/tuicr.nix
     ../nvim
     ../mytools
   ];
