@@ -304,8 +304,8 @@ in
     # Ghostty's window-padding-color = extend
     "Workspace.terminalPaddingColor" = "extend-always";
     "Workspace.tabBarEdge" = "bottom";
-    # Ghostty's macos-titlebar-style = hidden: no toolbar or window buttons until Reveal Toolbar.
-    "Workspace.toolbarBehavior" = "hidden";
+    # Always shown: hidden, it takes the tab bar and so every tab's name with it.
+    "Workspace.toolbarBehavior" = "alwaysShow";
     # Pane headers only while the pointer is over the pane; Rex stores both keys for this.
     "Workspace.paneHeaderVisibility" = "onHover";
     "Workspace.showsPaneHeaders" = false;

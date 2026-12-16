@@ -47,6 +47,7 @@ in
           && !lib.elem file [
             "wallpapers.nix"
             "pairs.nix"
+            "partner.nix"
           ]
         ) (builtins.attrNames (builtins.readDir ./themes))
       );
