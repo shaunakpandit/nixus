@@ -75,6 +75,9 @@ in
     enableCompletion = true;
     initContent = ''
       source <(fzf --zsh)
+      # Rex takes ctrl+t for new tabs (home/rex.nix), so fzf's file picker moves to alt+t.
+      bindkey -r '^T'
+      bindkey '\et' fzf-file-widget
     '';
     shellAliases = {
       rb = "${config.var.rebuildCommand}";

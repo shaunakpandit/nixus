@@ -294,16 +294,33 @@ in
         lazy = true;
       };
 
-      vim-tmux-navigator = {
-        package = vim-tmux-navigator;
-        keys = [
-          (key "n" "<C-h>" "<cmd>TmuxNavigateLeft<cr>")
-          (key "n" "<C-j>" "<cmd>TmuxNavigateDown<cr>")
-          (key "n" "<C-k>" "<cmd>TmuxNavigateUp<cr>")
-          (key "n" "<C-l>" "<cmd>TmuxNavigateRight<cr>")
-          (key "n" "<C-\\>" "<cmd>TmuxNavigatePrevious<cr>")
-        ];
-      };
+      vim-tmux-navigator =
+        let
+          # Outside tmux but inside Rex, moving past nvim's last window moves to the next Rex pane;
+          # Rex sends these keys to nvim while it's in front (home/rex.nix).
+          navigate =
+            lhs: wincmd: tmuxCommand: direction:
+            luaKey "n" lhs ''
+              function()
+                if vim.env.TMUX then return vim.cmd("${tmuxCommand}") end
+                local window = vim.api.nvim_get_current_win()
+                vim.cmd.wincmd("${wincmd}")
+                if vim.env.REX_BLOCK and window == vim.api.nvim_get_current_win() then
+                  vim.system({ "rex", "focus", "${direction}", "--wrap" })
+                end
+              end
+            '' "Move to the window or pane ${direction}";
+        in
+        {
+          package = vim-tmux-navigator;
+          keys = [
+            (navigate "<C-h>" "h" "TmuxNavigateLeft" "left")
+            (navigate "<C-j>" "j" "TmuxNavigateDown" "down")
+            (navigate "<C-k>" "k" "TmuxNavigateUp" "up")
+            (navigate "<C-l>" "l" "TmuxNavigateRight" "right")
+            (key "n" "<C-\\>" "<cmd>TmuxNavigatePrevious<cr>")
+          ];
+        };
     };
   };
 }

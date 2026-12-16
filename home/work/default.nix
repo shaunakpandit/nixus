@@ -5,6 +5,7 @@
     ./dev.nix
     ./aliases.nix
     ./claude.nix
+    ./workspace.nix
   ];
 
   home.packages = with pkgs; [
