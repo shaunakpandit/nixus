@@ -56,7 +56,27 @@ in
 
   programs.tuicr = {
     enable = true;
-    settings.theme = "stylix";
+    settings = {
+      theme = "stylix";
+      # The first type is the default. Definitions go in the legend of the markdown handed to an agent.
+      comment_types = [
+        {
+          id = "comment";
+          definition = "feedback to weigh; act on it or explain why not";
+          color = c.base0D;
+        }
+        {
+          id = "question";
+          definition = "answer the question, change nothing";
+          color = c.base0E;
+        }
+        {
+          id = "todo";
+          definition = "a change that must be made";
+          color = c.base08;
+        }
+      ];
+    };
     themes.stylix = (pkgs.formats.toml { }).generate "tuicr-stylix.toml" {
       panel_bg = c.base00;
       bg_highlight = c.base02;
