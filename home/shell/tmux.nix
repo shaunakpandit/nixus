@@ -34,9 +34,23 @@ let
       exec nvim "$filename"
     '';
   };
+  # The main workspace. In Rex it runs the machine's `rex-workspace` when the host defines one
+  # (thea: home/work/workspace.nix); anywhere else, such as Ghostty, it's the tmux session.
+  tm = pkgs.writeShellApplication {
+    name = "tm";
+    text = ''
+      if [ "''${TERM_PROGRAM:-}" = rex ] && command -v rex-workspace > /dev/null; then
+        exec rex-workspace
+      fi
+      exec tmux new -A -s main -n nvim \; neww -d -S -t main: -n shell \; neww -d -S -t main: -n claude
+    '';
+  };
 in
 {
-  home.packages = [ dailyNote ];
+  home.packages = [
+    dailyNote
+    tm
+  ];
 
   # A running server rereads it, so `rb` and the theme toggle apply without restarting tmux.
   xdg.configFile."tmux/tmux.conf".onChange =
@@ -137,7 +151,6 @@ in
   };
 
   home.shellAliases = {
-    tm = "tmux new -A -s main -n nvim ';' neww -d -S -t main: -n shell ';' neww -d -S -t main: -n claude";
     tmm = "tmux new -A -s general -n term ';' neww -d -S -t general: -n runtime";
     tmc = "tmux new -A -s sessions -n claude2 ';' neww -d -S -t sessions: -n claude3";
     tmn = "tmux new -A -s notes -n notes";

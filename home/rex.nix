@@ -255,46 +255,6 @@ in
       }
       rex.bind("ctrl+a>j", "window_picker")
       rex.bind("ctrl+a>w", "window_picker")
-
-      -- The tm/tmm/tmc/tmn tmux layouts: reuse the session with that label, or create it with these tabs.
-      local layouts = {
-        main = { "nvim", "shell", "claude" },
-        general = { "term", "runtime" },
-        sessions = { "claude2", "claude3" },
-        notes = { "notes" },
-      }
-      rex.action{
-        name = "open_layout",
-        title = "Open Session Layout…",
-        category = "Sessions",
-        args = { name = "string?" },
-        run = function(ctx, args)
-          local names = {}
-          for name in pairs(layouts) do table.insert(names, name) end
-          table.sort(names)
-          local name = args.name or rex.ui.pick{ title = "Open session", items = names }
-          if name == nil then return end
-          local tabs = layouts[name] or error("no layout named " .. name, 0)
-          for _, session in ipairs(sessions()) do
-            if session.label == name then
-              rex.client.queue("session.select", { session_id = session.session_id })
-              return
-            end
-          end
-          local windows = {}
-          for _, label in ipairs(tabs) do
-            table.insert(windows, { window_label = label, layout = rex.layout.block{ flavor = shell } })
-          end
-          local created, err = rex.call("session.create", { label = name, initial_windows = windows })
-          if err ~= nil then error(err, 0) end
-          -- Rex makes the last tab active; tmux's layouts start on the first.
-          local first = created.initial_windows and created.initial_windows[1]
-          rex.client.queue("session.select", {
-            session_id = created.session_id,
-            window_id = first and first.window_id or nil,
-          })
-        end,
-      }
     '';
   };
 
@@ -335,12 +295,4 @@ in
       run /usr/bin/defaults write com.superlogical.rex Workspace.customThemes -data "$(/usr/bin/xxd -p ${customThemes} | /usr/bin/tr -d '\n')"
     ''
   );
-
-  # The tm/tmm/tmc/tmn tmux layouts as Rex sessions.
-  home.shellAliases = lib.mapAttrs (_: name: "rex do open_layout name=${name}") {
-    rtm = "main";
-    rtmm = "general";
-    rtmc = "sessions";
-    rtmn = "notes";
-  };
 }
