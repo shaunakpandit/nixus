@@ -47,9 +47,16 @@ in
     # Every tuicr command, even `review list`, writes under its data dir, so the sandbox must allow it.
     sandbox.filesystem.allowWrite = [ data ];
     # The wrappers split a tmux pane or Rex block, whose sockets the sandbox blocks; each run still asks first.
-    sandbox.excludedCommands = [
-      "${config.programs.claude-code.configDir}/skills/tuicr/tuicr-wrapper*"
-    ];
+    # One entry per script: a pattern only matches `<command> *`, not a wildcard inside the name.
+    sandbox.excludedCommands =
+      map (wrapper: "${config.programs.claude-code.configDir}/skills/tuicr/tuicr-wrapper${wrapper}.sh *")
+        [
+          ""
+          "-rex"
+          "-zellij"
+          "-cmux"
+          "-herdr"
+        ];
   };
   # The sandbox can only open up a directory that exists.
   systemd.user.tmpfiles.rules = lib.mkIf pkgs.stdenv.hostPlatform.isLinux [ "d ${data} - - - -" ];
