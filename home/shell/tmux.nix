@@ -12,26 +12,16 @@ let
   primary = color (theme.ansi."6" or "base0C");
   secondary = color (theme.ansi."5" or "base0E");
   background = color "base00";
-  # Opens today's note in ~/notes/daily, starting it with yesterday's unchecked todos. Also bound in
-  # Rex (home/rex.nix), so it's a command on PATH rather than a popup script.
+  # Opens today's note in ~/notes/daily, starting a new one with its date as the heading. Also bound
+  # in Rex (home/rex.nix), so it's a command on PATH rather than a popup script.
   dailyNote = pkgs.writeShellApplication {
     name = "daily-note";
-    runtimeInputs = with pkgs; [
-      coreutils
-      gawk
-      gnugrep
-    ];
+    runtimeInputs = [ pkgs.coreutils ];
     text = ''
       cd "$HOME/notes/daily"
-      filename="$(date +%Y-%m-%d).md"
-      if [ ! -f "$filename" ]; then
-        printf "# %s\n\n## Todo\n\n" "''${filename%.md}" > "$filename"
-        previous="$(printf '%s\n' [0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9].md | sort -r | grep -x -A1 "$filename" | tail -n +2)"
-        if [ -n "$previous" ]; then
-          awk '/^## Todo/ { in_todos = 1; next } /^## / { in_todos = 0 } in_todos && /^- \[ \]/' "$previous" >> "$filename"
-        fi
-      fi
-      exec nvim "$filename"
+      today="$(date +%Y-%m-%d)"
+      [ -f "$today.md" ] || printf "# %s\n\n" "$today" > "$today.md"
+      exec nvim "$today.md"
     '';
   };
   # The main workspace. In Rex it runs the machine's `rex-workspace` when the host defines one
