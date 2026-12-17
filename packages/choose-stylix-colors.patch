@@ -1,0 +1,80 @@
+--- a/SDAppDelegate.m
++++ b/SDAppDelegate.m
+@@ -9,6 +9,8 @@
+ 
+ static NSColor* SDHighlightColor;
+ static NSColor* SDHighlightBackgroundColor;
++static NSColor* SDWindowColor;
++static NSColor* SDTextColor;
+ static BOOL SDReturnsIndex;
+ static NSFont* SDQueryFont;
+ static NSString* PromptText;
+@@ -108,6 +110,9 @@
+     NSRange fullRange = NSMakeRange(0, len);
+ 
+     [self.displayString removeAttribute:NSForegroundColorAttributeName range:fullRange];
++    if (SDTextColor) {
++        [self.displayString addAttribute:NSForegroundColorAttributeName value:SDTextColor range:fullRange];
++    }
+ 
+     if (SDUnderlineDisabled) {
+         [self.displayString removeAttribute:NSBackgroundColorAttributeName range:fullRange];
+@@ -316,7 +321,15 @@
+ 
+     [self.window setDelegate: self];
+ 
+-    if (usingYosemite) {
++    if (SDWindowColor) {
++        [self.window setBackgroundColor: SDWindowColor];
++        // Dark or light controls (caret, prompt, icon) to suit the background.
++        if (@available(macOS 10.14, *)) {
++            [self.window setAppearance: [NSAppearance appearanceNamed: [SDWindowColor brightnessComponent] < 0.5 ? NSAppearanceNameDarkAqua : NSAppearanceNameAqua]];
++        }
++        if (usingYosemite) self.window.titlebarAppearsTransparent = YES;
++    }
++    else if (usingYosemite) {
+         self.window.titlebarAppearsTransparent = YES;
+         NSVisualEffectView* blur = [[NSVisualEffectView alloc] initWithFrame: [[self.window contentView] bounds]];
+         [blur setAutoresizingMask: NSViewWidthSizable | NSViewHeightSizable ];
+@@ -350,6 +363,7 @@
+     [self.queryField setDrawsBackground: NO];
+     [self.queryField setFocusRingType: NSFocusRingTypeNone];
+     [self.queryField setFont: SDQueryFont];
++    if (SDTextColor) [self.queryField setTextColor: SDTextColor];
+     [self.queryField setEditable: YES];
+     [self.queryField setPlaceholderString: PromptText];
+     [self.queryField setTarget: self];
+@@ -486,7 +500,7 @@
+ 
+ - (void) tableView:(NSTableView *)aTableView willDisplayCell:(id)aCell forTableColumn:(NSTableColumn *)aTableColumn row:(NSInteger)rowIndex {
+     if ([[aTableView selectedRowIndexes] containsIndex:rowIndex])
+-        [aCell setBackgroundColor: [SDHighlightBackgroundColor colorWithAlphaComponent: 0.5]];
++        [aCell setBackgroundColor: SDWindowColor ? SDHighlightBackgroundColor : [SDHighlightBackgroundColor colorWithAlphaComponent: 0.5]];
+     else
+         [aCell setBackgroundColor: [NSColor clearColor]];
+ 
+@@ -826,6 +840,8 @@
+     printf(" -s [26]      set font size used by choose\n");
+     printf(" -c [0000FF]  highlight color for matched string\n");
+     printf(" -b [222222]  background color of selected element\n");
++    printf(" -B           solid window background color (replaces the translucent one)\n");
++    printf(" -F           text color\n");
+     printf(" -u           disable underline and use background for matched string\n");
+     printf(" -m           return the query string in case it doesn't match any item\n");
+     printf(" -p           defines a prompt to be displayed when query field is empty\n");
+@@ -882,12 +898,14 @@
+         [NSApp setDelegate: delegate];
+ 
+         int ch;
+-        while ((ch = getopt(argc, (char**)argv, "lvyezaf:s:r:c:b:n:w:p:q:r:t:x:o:hium")) != -1) {
++        while ((ch = getopt(argc, (char**)argv, "lvyezaf:s:r:c:b:B:F:n:w:p:q:r:t:x:o:hium")) != -1) {
+             switch (ch) {
+                 case 'i': SDReturnsIndex = YES; break;
+                 case 'f': queryFontName = optarg; break;
+                 case 'c': hexColor = optarg; break;
+                 case 'b': hexBackgroundColor = optarg; break;
++                case 'B': SDWindowColor = SDColorFromHex([NSString stringWithUTF8String: optarg]); break;
++                case 'F': SDTextColor = SDColorFromHex([NSString stringWithUTF8String: optarg]); break;
+                 case 's': queryFontSize = atoi(optarg); break;
+                 case 'n': SDNumRows = atoi(optarg); break;
+                 case 'w': SDPercentWidth = atoi(optarg); break;

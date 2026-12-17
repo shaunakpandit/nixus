@@ -9,7 +9,12 @@
 }:
 let
   colors = config.lib.stylix.colors;
-  choose = "${pkgs.choose-gui}/bin/choose -f '${config.stylix.fonts.monospace.name}' -c ${colors.base0D} -b ${colors.base02} -a";
+  # The patch adds -B (solid window background) and -F (text color); choose otherwise takes the
+  # system's translucent menu look. Same palette slots as stylix's fuzzel target.
+  choose-gui = pkgs.choose-gui.overrideAttrs (old: {
+    patches = (old.patches or [ ]) ++ [ ../packages/choose-stylix-colors.patch ];
+  });
+  choose = "${choose-gui}/bin/choose -f '${config.stylix.fonts.monospace.name}' -B ${colors.base00} -F ${colors.base05} -b ${colors.base02} -c ${colors.base0A} -a";
 
   script =
     name: text:
