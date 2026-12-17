@@ -1,0 +1,11 @@
+--- a/SDAppDelegate.m
++++ b/SDAppDelegate.m
+@@ -474,6 +474,8 @@
+     [self addShortcut:@"a" mods:NSCommandKeyMask handler:^{ [_self selectAll: nil]; }];
+     [self addShortcut:@"c" mods:NSControlKeyMask handler:^{ [_self cancel]; }];
+     [self addShortcut:@"g" mods:NSControlKeyMask handler:^{ [_self cancel]; }];
++    [self addShortcut:@"j" mods:NSControlKeyMask handler:^{ [_self control:nil textView:nil doCommandBySelector:@selector(moveDown:)]; }];
++    [self addShortcut:@"k" mods:NSControlKeyMask handler:^{ [_self control:nil textView:nil doCommandBySelector:@selector(moveUp:)]; }];
+ }
+ 
+ /******************************************************************************/
