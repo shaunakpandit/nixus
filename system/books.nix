@@ -51,10 +51,11 @@ in
       enable = true;
       openFirewall = true;
       host = "0.0.0.0";
-      # Within a source, torrents rank below every other copy, and a failed download may be retried with 8
-      # releases rather than 3, so a few rejected LibGen copies still leave room for Usenet and then torrents.
+      # Within a source, torrents rank below every other copy; a failed download may be retried with 8 releases
+      # rather than 3, so a few rejected LibGen copies still leave room for Usenet and then torrents; and a failed
+      # request isn't revived once its book has arrived through another request.
       package = pkgs.shelfmark.overrideAttrs (old: {
-        patches = (old.patches or [ ]) ++ [ ../packages/shelfmark-torrents-last.patch ];
+        patches = (old.patches or [ ]) ++ [ ../packages/shelfmark-auto-download.patch ];
       });
     };
   };

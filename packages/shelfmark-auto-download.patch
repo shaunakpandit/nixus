@@ -1,9 +1,15 @@
 --- a/shelfmark/core/auto_download.py	2026-12-18 17:17:45.553539236 -0500
-+++ b/shelfmark/core/auto_download.py	2026-12-18 17:17:45.588950196 -0500
-@@ -564,14 +564,20 @@
++++ b/shelfmark/core/auto_download.py	2026-12-18 18:07:15.105994726 -0500
+@@ -564,14 +564,26 @@
      )
  
  
++def _book_key(book_data: object) -> tuple[str, str] | None:
++    if not isinstance(book_data, dict) or not book_data.get("provider_id"):
++        return None
++    return str(book_data.get("provider")), str(book_data["provider_id"])
++
++
 +# Torrents last within a source: their copies were the spottiest (scans, botched Kindle conversions)
 +# and they stall, so one is picked only when no Usenet or direct copy is left.
 +_PROTOCOL_RANK = {"torrent": 0}
@@ -23,7 +29,7 @@
          rank,
          _download_count(release),
          release.seeders or 0,
-@@ -966,7 +972,8 @@
+@@ -966,7 +978,8 @@
  MAX_RETRIES_PER_PASS = 5
  
  # A download that itself failed is retried with a different release at most this many times.
@@ -33,3 +39,25 @@
  
  # Delivery states that can mean a download never arrived. "cancelled" is deliberately absent:
  # someone chose to stop it, and it stays stopped until an admin says otherwise. The one
+@@ -1208,11 +1221,20 @@
+     earliest = max(c for c in (cutoff, failure_cutoff) if c is not None)
+ 
+     stale: list[tuple[datetime, dict[str, Any], str]] = []
+-    for row in user_db.list_requests(status=RequestStatus.FULFILLED):
++    fulfilled = user_db.list_requests(status=RequestStatus.FULFILLED)
++    # A book that already arrived through another request is had: reviving this one downloads it again.
++    delivered = {
++        _book_key(row.get("book_data"))
++        for row in fulfilled
++        if str(row.get("delivery_state") or "").lower() == "complete"
++    } - {None}
++    for row in fulfilled:
+         state = str(row.get("delivery_state") or "none").lower()
+         if state not in _RETRYABLE_DELIVERY_STATES and state != _CANCELLED:
+             continue
+         book_data = row.get("book_data")
++        if _book_key(book_data) in delivered:
++            continue
+         if provider_filter and (
+             not isinstance(book_data, dict) or book_data.get("provider") != provider_filter
+         ):
