@@ -14,6 +14,9 @@ in
     ../../system/darwin/redis.nix
   ];
 
+  # nixpkgs builds Plexamp for x86_64-linux only.
+  homebrew.casks = [ "plexamp" ];
+
   # After Finder, which macOS always puts first. Home Manager Apps are home-manager's copies of nixpkgs apps.
   system.defaults.dock.persistent-apps = [
     "${home}/Applications/Home Manager Apps/Ghostty.app"
