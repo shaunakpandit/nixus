@@ -88,12 +88,13 @@ in
     MAX_PENDING_REQUESTS_PER_USER = "1000";
     # The defaults plus PDF: most textbooks and papers exist only as PDFs, and Grimmory reads them.
     SUPPORTED_FORMATS = "epub,mobi,azw3,fb2,djvu,cbz,cbr,pdf";
-    # LibGen's own search (not Anna's Archive, which is gone) for academic books Usenet and torrents lack.
-    # Prowlarr first, so retail EPUBs win when both have a book. Mirrors come from sops (LIBGEN_MIRROR_URLS).
+    # LibGen's own search (not Anna's Archive, which is gone). LibGen first: a book library with direct HTTP
+    # downloads, so no stalled torrents or failed Usenet unpacks; Prowlarr covers what it lacks. Mirrors come from
+    # sops (LIBGEN_MIRROR_URLS).
     LIBGEN_SEARCH_ENABLED = "true";
     AUTO_DOWNLOAD_EBOOK_SOURCE_PRIORITY = builtins.toJSON [
-      { id = "prowlarr"; }
       { id = "libgen"; }
+      { id = "prowlarr"; }
     ];
   };
 
