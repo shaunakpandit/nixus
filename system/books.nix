@@ -12,6 +12,9 @@ let
   library = "${mediaDir}/library";
   rama = config.var.homelab.${config.var.hostname};
   audiobookshelf = "http://127.0.0.1:${toString config.nixarr.audiobookshelf.port}";
+  ebookAudit = pkgs.callPackage ../packages/ebook-audit.nix { };
+  # Rejected downloads and the log of every verdict, for spotting which sources send bad copies.
+  auditDir = "${library}/audit";
   shelfmark = "http://127.0.0.1:${toString config.nixarr.shelfmark.port}";
   secretsEnv = "/run/shelfmark/secrets.env";
 
@@ -48,8 +51,16 @@ in
       enable = true;
       openFirewall = true;
       host = "0.0.0.0";
+      # Within a source, torrents rank below every other copy, and a failed download may be retried with 8
+      # releases rather than 3, so a few rejected LibGen copies still leave room for Usenet and then torrents.
+      package = pkgs.shelfmark.overrideAttrs (old: {
+        patches = (old.patches or [ ]) ++ [ ../packages/shelfmark-torrents-last.patch ];
+      });
     };
   };
+
+  environment.systemPackages = [ ebookAudit ];
+  systemd.tmpfiles.rules = [ "d ${auditDir} 2775 shelfmark media -" ];
 
   services.sabnzbd.settings.categories.shelfmark = {
     name = "shelfmark";
@@ -88,14 +99,21 @@ in
     MAX_PENDING_REQUESTS_PER_USER = "1000";
     # The defaults plus PDF: most textbooks and papers exist only as PDFs, and Grimmory reads them.
     SUPPORTED_FORMATS = "epub,mobi,azw3,fb2,djvu,cbz,cbr,pdf";
-    # LibGen's own search (not Anna's Archive, which is gone). LibGen first: a book library with direct HTTP
-    # downloads, so no stalled torrents or failed Usenet unpacks; Prowlarr covers what it lacks. Mirrors come from
-    # sops (LIBGEN_MIRROR_URLS).
+    # LibGen's own search (not Anna's Archive, which is gone), then Prowlarr: Usenet first and torrents last, as
+    # torrents sent the most scanned and badly converted copies (the patch above). Mirrors come from sops
+    # (LIBGEN_MIRROR_URLS).
     LIBGEN_SEARCH_ENABLED = "true";
     AUTO_DOWNLOAD_EBOOK_SOURCE_PRIORITY = builtins.toJSON [
       { id = "libgen"; }
       { id = "prowlarr"; }
     ];
+    # Every ebook is audited as it lands in Bookdrop. A bad one (bold or tiny text, odd spacing, no chapter list,
+    # OCR damage, a scan, a sample, the wrong book) is moved to ${auditDir}/rejected and the download fails, so
+    # Shelfmark tries the next release 10 minutes later instead of waiting days.
+    CUSTOM_SCRIPT = lib.getExe ebookAudit;
+    CUSTOM_SCRIPT_JSON_PAYLOAD = "true";
+    EBOOK_AUDIT_DIR = auditDir;
+    AUTO_DOWNLOAD_FAILURE_RETRY_MINUTES = "10";
   };
 
   # In secrets/rama.yaml: the hc_pat_... token from hardcover.app/account/api, and comma-separated LibGen

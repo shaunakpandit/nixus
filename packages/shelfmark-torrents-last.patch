@@ -1,0 +1,35 @@
+--- a/shelfmark/core/auto_download.py	2026-12-18 17:17:45.553539236 -0500
++++ b/shelfmark/core/auto_download.py	2026-12-18 17:17:45.588950196 -0500
+@@ -564,14 +564,20 @@
+     )
+ 
+ 
++# Torrents last within a source: their copies were the spottiest (scans, botched Kindle conversions)
++# and they stall, so one is picked only when no Usenet or direct copy is left.
++_PROTOCOL_RANK = {"torrent": 0}
++
++
+ def _release_sort_key(release: Release, content_type: str) -> tuple[int, ...]:
+-    """Best format first, then the copy others chose (download count, then seeders), then how
+-    well the peer can serve it (Soulseek), then size."""
++    """Torrents last, then best format first, then the copy others chose (download count, then
++    seeders), then how well the peer can serve it (Soulseek), then size."""
+     if content_type == "audiobook":
+         rank = _FORMAT_RANK.get(_audiobook_format(release), 0)
+     else:
+         rank = _EBOOK_FORMAT_RANK.get((release.format or "").strip().lower(), 0)
+     return (
++        _PROTOCOL_RANK.get(str(release.protocol or ""), 1),
+         rank,
+         _download_count(release),
+         release.seeders or 0,
+@@ -966,7 +972,8 @@
+ MAX_RETRIES_PER_PASS = 5
+ 
+ # A download that itself failed is retried with a different release at most this many times.
+-MAX_FAILURE_RETRIES = 3
++# Enough for a few rejected LibGen copies to still leave room for Usenet and then torrents.
++MAX_FAILURE_RETRIES = 8
+ 
+ # Delivery states that can mean a download never arrived. "cancelled" is deliberately absent:
+ # someone chose to stop it, and it stays stopped until an admin says otherwise. The one
