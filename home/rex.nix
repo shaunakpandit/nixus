@@ -126,7 +126,7 @@ in
       rex.bind("ctrl+a>,", "client.tab.rename")
       rex.bind("ctrl+a>shift+7", "client.tab.close")
       rex.bind("ctrl+a>shift+4", "session.rename")
-      rex.bind("ctrl+a>s", "session.switch")
+      rex.bind("ctrl+a>k", "session.switch")
       rex.bind("ctrl+a>shift+\\", "pane.split", { direction = "right" })
       rex.bind("ctrl+a>-", "pane.split", { direction = "down" })
       rex.bind("ctrl+a>z", "pane.zoom")
@@ -236,7 +236,7 @@ in
       end
       popup("popup_shell", "Popup: Shell", "t", 0.75, nil, true)
       popup("popup_dbui", "Popup: Database UI", "b", 0.9, { "nvim", "+DBUI" })
-      popup("popup_daily_note", "Popup: Today's Note", "k", 0.75, { "daily-note" })
+      popup("popup_daily_note", "Popup: Today's Note", "d", 0.75, { "daily-note" })
       popup("popup_notes", "Popup: Find a Daily Note", "u", 0.75, { "sh", "-c",
         'cd "$HOME/notes/daily" && file=$(fzf --reverse) && exec nvim "$file"' })
       popup("popup_lazygit", "Popup: lazygit", "g", 0.9, { "lazygit" }, true)

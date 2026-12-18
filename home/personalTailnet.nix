@@ -93,8 +93,8 @@ in
   '') servers;
 
   # The app's server list is JSON stored as binary data, which targets.darwin.defaults can't write.
-  # This replaces the list, so hosts added in the app go away at the next rebuild. Quit Rex before
-  # rebuilding: a running app writes its old list back.
+  # This replaces the list, so hosts added in the app go away at the next rebuild. Rex reads it at launch, so a
+  # newly declared server shows after Rex restarts; a running Rex may save its older list first, and the next rebuild rewrites it.
   home.activation.rexServers = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
     run /usr/bin/defaults write com.superlogical.rex RexSync.servers -data "$(/usr/bin/xxd -p ${appServers} | /usr/bin/tr -d '\n')"
   '';
