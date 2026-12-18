@@ -13,7 +13,7 @@ let
   themeColors = config.lib.theme.nvim.options.colors or { };
   added = lib.removePrefix "#" (themeColors.diag_green or colors.base0B);
   removed = lib.removePrefix "#" (themeColors.diag_red or colors.base08);
-  # `amount` of `hex`, saturated 3x, over the background, as Claude Code's rgb(). A faint but
+  # `amount` of `hex`, saturated 3x, over the background, as red, green and blue. A faint but
   # saturated tint shows the hue while barely moving the lightness, so dim comments stay readable.
   tint =
     amount: hex:
@@ -28,10 +28,31 @@ let
       color = channels hex;
       mean = lib.foldl' builtins.add 0 color / 3.0;
       saturated = map (channel: lib.max 0 (lib.min 255 (mean + 3 * (channel - mean)))) color;
-      blend =
-        background: channel: toString (builtins.floor (background * (1 - amount) + channel * amount + 0.5));
+      blend = background: channel: builtins.floor (background * (1 - amount) + channel * amount + 0.5);
     in
-    "rgb(${lib.concatStringsSep "," (lib.zipListsWith blend (channels colors.base00) saturated)})";
+    lib.zipListsWith blend (channels colors.base00) saturated;
+  tints = {
+    diffAdded = tint 0.1 added;
+    diffRemoved = tint 0.1 removed;
+    diffAddedDimmed = tint 0.05 added;
+    diffRemovedDimmed = tint 0.05 removed;
+    diffAddedWord = tint 0.2 added;
+    diffRemovedWord = tint 0.2 removed;
+  };
+  # 256-color palette slots that carry the tints when colors come from the terminal. Dark greens and
+  # reds by default, so a terminal that doesn't redefine them still shows a diff.
+  tintSlots = {
+    diffAdded = 22;
+    diffRemoved = 52;
+    diffAddedDimmed = 23;
+    diffRemovedDimmed = 53;
+    diffAddedWord = 28;
+    diffRemovedWord = 88;
+  };
+  followsTerminal = config.lib ? partner; # home/followTerminal.nix
+  accent = slot: ansi: if followsTerminal then "ansi:${ansi}" else "#${colors.${slot}}";
+  highlight = accent "base0B" "green";
+  mode = accent "base0A" "yellow";
   # ANSI mode takes the terminal's (stylix's) colors. Highlights get the theme's accents instead,
   # since limited-palette themes keep ANSI blue, magenta and cyan gray, and diffs its green and red.
   # dark-ansi even for light themes: stylix's ANSI black and white are the theme's background and
@@ -41,25 +62,34 @@ let
       name = "Stylix";
       base = "dark-ansi";
       overrides = {
-        suggestion = "#${colors.base0B}";
-        permission = "#${colors.base0B}";
-        remember = "#${colors.base0B}";
-        ide = "#${colors.base0B}";
-        planMode = "#${colors.base0A}";
-        autoAccept = "#${colors.base0A}";
-        bashBorder = "#${colors.base0A}";
-        diffAdded = tint 0.1 added;
-        diffRemoved = tint 0.1 removed;
-        diffAddedDimmed = tint 0.05 added;
-        diffRemovedDimmed = tint 0.05 removed;
-        diffAddedWord = tint 0.2 added;
-        diffRemovedWord = tint 0.2 removed;
-      };
+        suggestion = highlight;
+        permission = highlight;
+        remember = highlight;
+        ide = highlight;
+        planMode = mode;
+        autoAccept = mode;
+        bashBorder = mode;
+      }
+      // lib.mapAttrs (
+        name: channels:
+        if followsTerminal then
+          "ansi256(${toString tintSlots.${name}})"
+        else
+          "rgb(${lib.concatMapStringsSep "," toString channels})"
+      ) tints;
     }
   );
 in
 {
   imports = [ ./claudeCodeBase.nix ];
+
+  # Palette slot -> hex, for the terminals to define (home/rex.nix, home/followTerminal.nix).
+  lib.claudeTints = lib.mapAttrs' (
+    name: channels:
+    lib.nameValuePair (toString tintSlots.${name}) (
+      "#" + lib.concatMapStrings (channel: lib.fixedWidthString 2 "0" (lib.toHexString channel)) channels
+    )
+  ) tints;
 
   # Claude Code reloads a theme file edited in place, but not a symlink home-manager re-points, so the
   # theme is copied into a plain file: `rb` and the theme toggle (home/themeToggle.nix) then apply live.

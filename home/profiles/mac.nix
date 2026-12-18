@@ -4,7 +4,9 @@
   imports = [
     ./base.nix
     ../aerospace.nix
+    ../choose.nix
     ../ghostty.nix
+    ../followTerminal.nix
     ../zen.nix
     ../shell/claudeCode.nix
   ];

@@ -9,6 +9,8 @@
 
 zed-editor.overrideAttrs (old: {
   pname = "zed-zsql";
+  # The fork's Zed release, which can trail nixpkgs' recipe; the version check compares against it.
+  version = "1.30.2";
 
   src = fetchFromGitHub {
     owner = "shaunakpandit";

@@ -27,4 +27,20 @@ in
       ]
     );
   };
+
+  # Links from other apps open in the last-used window, not the "Little Zen" popup. Zen keeps this
+  # toggle (Settings > Links) in each profile's space-routing file rather than in a pref or policy,
+  # so set its key in place and keep the user's routes. Zen reads it at startup.
+  home.activation.zenExternalLinks = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
+    for profile in "$HOME/Library/Application Support/zen/Profiles"/*/; do
+      [ -d "$profile" ] || continue
+      file="$profile/zen-space-routing.jsonlz4"
+      routing='{}'
+      # An unreadable file is skipped, not replaced, so its routes survive.
+      [ -f "$file" ] && { routing=$(${lib.getExe pkgs.mozlz4a} -d "$file") || continue; }
+      printf %s "$routing" \
+        | ${lib.getExe pkgs.jq} -c '.routes //= [] | .defaultRouteExternal = "most-recent-space"' \
+        | run ${lib.getExe pkgs.mozlz4a} - "$file"
+    done
+  '';
 }

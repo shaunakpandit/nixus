@@ -5,6 +5,7 @@
     ../../home/work
     ../../home/zed.nix
     ../../home/rex.nix
+    ../../home/personalTailnet.nix
   ];
 
   home.stateVersion = "25.11";

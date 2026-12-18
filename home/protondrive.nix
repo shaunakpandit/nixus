@@ -9,6 +9,7 @@
 }:
 let
   secret = name: osConfig.sops.secrets.${name}.path;
+  mountPoint = "${config.home.homeDirectory}/ProtonDrive";
   obscuredFields = [
     "password"
     "otp_secret_key"
@@ -27,7 +28,7 @@ in
       secrets.username = secret "protondrive_username";
       mounts."" = {
         enable = true;
-        mountPoint = "${config.home.homeDirectory}/ProtonDrive";
+        inherit mountPoint;
         options.vfs-cache-mode = "full";
       };
     };
@@ -43,6 +44,12 @@ in
         otp_secret_key="$(cat ${secret "protondrive_otp_secret"})" \
         --obscure --non-interactive
     '';
+
+  # rclone can't unmount while readers are stuck in the mount, so a stopped daemon leaves it dead
+  # ("Transport endpoint is not connected") and the module's `mkdir -p` fails every restart.
+  # Detach it lazily once rclone exits; `-` because rclone usually unmounted it already.
+  systemd.user.services."rclone-mount:@protondrive".Service.ExecStopPost =
+    "-/run/wrappers/bin/fusermount3 -uz ${mountPoint}";
 
   assertions = [
     {

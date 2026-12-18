@@ -275,6 +275,21 @@ in
 
   # Hosts evaluate only the theme they select, so render every theme on t14. Interpolating every
   # catalog wallpaper fetches it, which catches a wrong hash before a theme uses it.
+  # Rex skips a bad call in init.lua (or the whole file on a Lua syntax error) with only a warning in
+  # the app, so the Lua in home/rex.nix is checked here. thea's file is the full one (keys + appearance).
+  rex-config =
+    let
+      thea = macs.thea.config.home-manager.users.shaunakpandit;
+      inherit
+        (if pkgs.stdenv.hostPlatform.isDarwin then thea else hosts.thoth.config.home-manager.users.hugh)
+        programs
+        ;
+    in
+    check "rex-config" [ programs.rex.package ]
+      "HOME=$TMPDIR rex config check ${
+        pkgs.writeText "init.lua" thea.xdg.configFile."rex/init.lua".text
+      }";
+
   themes =
     let
       render =

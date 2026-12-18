@@ -19,6 +19,8 @@
       pcc = "php artisan cache:clear";
 
       thea = "cd ~/GitHub/Thea";
+      thea2 = "cd ~/GitHub/ClaudeThea/Thea";
+      thea3 = "cd ~/GitHub/ClaudeThea/Thea2";
       devops = "cd ~/GitHub/DevOPs";
       pben = "thea && cd scripts/PromptBenchmarks/PromptBenchmarks";
       ben = ''cd "$HOME/EngineeringShareDrive/OneDrive - gradeify.io/EngineeringShare/PromptBenchmarks"'';
