@@ -1,7 +1,7 @@
-# Rex on this Mac reaching the servers on the personal tailnet, while the Tailscale app stays on the work one.
+# Rex and Plexamp on this Mac reaching the personal tailnet, while the Tailscale app stays on the work one.
 # A second tailscaled, in userspace networking so it adds no interface or routes, carries only what is handed to it:
-# launchd listens on a loopback port per server and pipes each connection through `tailscale nc` to its Rex (7297),
-# and Rex lists each server as a host at its port. Servers are tailnet names, so their addresses can change.
+# launchd listens on a loopback port per forward and pipes each connection through `tailscale nc` to its host and port.
+# Rex lists each server as a host at its port. Hosts are tailnet names, so their addresses can change.
 # One-time login: tailscale --socket ~/.local/share/tailscale-personal/tailscaled.sock up --hostname thea
 {
   config,
@@ -24,6 +24,22 @@ let
         "rama"
         "claudebox"
       ];
+  forwards =
+    map (server: {
+      agent = "rex-${server.name}";
+      host = server.name;
+      port = "7297";
+      local = server.port;
+    }) servers
+    ++ [
+      # rama advertises this address to Plex clients (system/plexIpv6.nix); here it reaches Plex over the personal tailnet.
+      {
+        agent = "plex";
+        host = "rama";
+        port = "32400";
+        local = "32400";
+      }
+    ];
   url = server: "http://127.0.0.1:${server.port}";
   # A stable id per name, so a rebuild doesn't make the app see new servers.
   uuid =
@@ -65,8 +81,8 @@ in
     };
   }
   // lib.listToAttrs (
-    map (server: {
-      name = "rex-${server.name}";
+    map (forward: {
+      name = forward.agent;
       value = {
         enable = true;
         config = {
@@ -74,17 +90,17 @@ in
             (lib.getExe' pkgs.tailscale "tailscale")
             "--socket=${socket}"
             "nc"
-            server.name
-            "7297"
+            forward.host
+            forward.port
           ];
           inetdCompatibility.Wait = false;
           Sockets.Listeners = {
             SockNodeName = "127.0.0.1";
-            SockServiceName = server.port;
+            SockServiceName = forward.local;
           };
         };
       };
-    }) servers
+    }) forwards
   );
 
   # For the rex CLI (`rex -S thoth`), which asks the server; the app keeps its own list below.

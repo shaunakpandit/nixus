@@ -54,8 +54,9 @@ in
       until address=$(tailscale ip -6); do sleep 2; done
 
       declare -A wanted=(
-        # Plexamp is told to reach Plex through the forwarder above.
-        [customConnections]="http://[$address]:${toString port}"
+        # Plexamp is told to reach Plex through the forwarder above, and on thea through its loopback forward
+        # over the personal tailnet (home/personalTailnet.nix). Other devices find nothing on that port and use the rest.
+        [customConnections]="http://[$address]:${toString port},http://127.0.0.1:32400"
         # Tailscale only: no traffic through Plex's servers.
         [RelayEnabled]=0
         # Other tailnet clients (reaching 100.x directly) stream as local.
