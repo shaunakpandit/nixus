@@ -11,6 +11,49 @@
 let
   state = "/data/.state/grimmory";
   library = "/data/media/library";
+  secret = name: config.sops.secrets."grimmory_${name}".path;
+
+  # Every metadata field comes from Hardcover first, then the next provider that has it. Covers come from Amazon,
+  # whose scans are the sharpest. Provider IDs and ratings come from their own provider, so they aren't listed.
+  metadataFields = [
+    "title"
+    "subtitle"
+    "description"
+    "authors"
+    "publisher"
+    "publishedDate"
+    "seriesName"
+    "seriesNumber"
+    "seriesTotal"
+    "isbn13"
+    "isbn10"
+    "language"
+    "categories"
+    "pageCount"
+    "moods"
+    "tags"
+  ];
+  priority =
+    providers: lib.listToAttrs (lib.imap1 (index: lib.nameValuePair "p${toString index}") providers);
+  fieldOptions = builtins.toJSON (
+    lib.genAttrs metadataFields (
+      _:
+      priority [
+        "Hardcover"
+        "Amazon"
+        "GoodReads"
+        "Google"
+      ]
+    )
+    // {
+      cover = priority [
+        "Amazon"
+        "Hardcover"
+        "GoodReads"
+        "Google"
+      ];
+    }
+  );
 in
 {
   # nixarr's Shelfmark creates library/books.
@@ -19,6 +62,83 @@ in
     "d ${state}/mariadb/config 0750 ${config.var.username} users -"
     "d ${library}/bookdrop 2775 ${config.var.username} media -"
   ];
+
+  # In secrets/rama.yaml: the Grimmory login this setup acts as, and the login OPDS readers and KOReader sync use.
+  sops.secrets =
+    lib.genAttrs [ "grimmory_username" "grimmory_password" "grimmory_opds_user" "grimmory_opds_pass" ]
+      (_: {
+        restartUnits = [ "grimmory-sync.service" ];
+      })
+    // {
+      hardcover_api_key.restartUnits = [ "grimmory-sync.service" ];
+    };
+
+  # Grimmory keeps its settings in its database and has no API keys, so this logs in and sets them through the API.
+  # Every call writes the wanted state, so reruns change nothing.
+  systemd.services.grimmory-sync = {
+    description = "Configure Grimmory's metadata sources, reviews, Hardcover sync, OPDS and KOReader sync";
+    after = [ "docker-grimmory.service" ];
+    wants = [ "docker-grimmory.service" ];
+    wantedBy = [ "multi-user.target" ];
+    path = with pkgs; [
+      curl
+      jq
+    ];
+    serviceConfig = {
+      Type = "oneshot";
+      RemainAfterExit = true;
+    };
+    script = ''
+      set -euo pipefail
+      api=http://127.0.0.1:6060/api
+      # Secrets reach jq as --rawfile paths and curl on stdin, so they never show up in a command line.
+      login() { # <username file> <password file>: {"username": ..., "password": ...}
+        jq -n --rawfile username "$1" --rawfile password "$2" \
+          '{username: ($username | rtrimstr("\n")), password: ($password | rtrimstr("\n"))}'
+      }
+      hardcover=${config.sops.secrets.hardcover_api_key.path}
+      curl -fsS --retry 60 --retry-delay 2 --retry-all-errors -o /dev/null $api/v1/healthcheck
+
+      token=$(login ${secret "username"} ${secret "password"} \
+        | curl -fsS -H 'Content-Type: application/json' --data @- $api/v1/auth/login | jq -er .accessToken)
+      grimmory() { # <method> <path> [curl args...]
+        local method=$1 path=$2
+        shift 2
+        curl -fsS -X "$method" -H "Authorization: Bearer $token" -H 'Content-Type: application/json' "$api$path" "$@"
+      }
+      opds=$(login ${secret "opds_user"} ${secret "opds_pass"})
+
+      # Metadata from Hardcover first. Reviews only from Amazon: mostly verified buyers judging whether a book
+      # delivered, where Goodreads leans toward literary critique. Ratings from every provider stay on.
+      grimmory GET /v1/settings | jq --rawfile hardcover $hardcover --argjson fields '${fieldOptions}' '[
+        {name: "METADATA_PROVIDER_SETTINGS",
+         value: (.metadataProviderSettings | .hardcover = {enabled: true, apiKey: ($hardcover | rtrimstr("\n"))})},
+        {name: "QUICK_BOOK_MATCH", value: (.defaultMetadataRefreshOptions | .fieldOptions += $fields)},
+        {name: "METADATA_PUBLIC_REVIEWS_SETTINGS",
+         value: (.metadataPublicReviewsSettings | .downloadEnabled = true | .autoDownloadEnabled = true
+                 | .providers |= map(.enabled = (.provider == "Amazon")))},
+        {name: "OPDS_SERVER_ENABLED", value: true}
+      ]' | grimmory PUT /v1/settings --data @- >/dev/null
+
+      # Reading progress goes to Hardcover as it's read.
+      jq -n --rawfile key $hardcover '{hardcoverApiKey: ($key | rtrimstr("\n")), hardcoverSyncEnabled: true}' \
+        | grimmory PUT /v1/hardcover-sync-settings --data @- >/dev/null
+
+      # KOReader sync: point KOReader's progress sync server at http://<rama>:6060/api/koreader with this login.
+      grimmory PUT /v1/koreader-users/me --data @- <<< "$opds" >/dev/null
+      grimmory PATCH '/v1/koreader-users/me/sync?enabled=true' >/dev/null
+
+      # OPDS catalogue at http://<rama>:6060/api/v1/opds. A user's password can't be changed in place, so one that
+      # no longer logs in is replaced. tojson quotes the login the way curl's config format expects.
+      if ! jq -r '"user = \(.username + ":" + .password | tojson)"' <<< "$opds" \
+          | curl -fsS -o /dev/null -K - $api/v1/opds; then
+        username=$(jq -r .username <<< "$opds")
+        grimmory GET /v2/opds-users | jq -r --arg username "$username" '.[] | select(.username == $username) | .id' \
+          | while read -r id; do grimmory DELETE "/v2/opds-users/$id" >/dev/null; done
+        jq '. + {sortOrder: "RECENT"}' <<< "$opds" | grimmory POST /v2/opds-users --data @- >/dev/null
+      fi
+    '';
+  };
 
   # Runtime
   virtualisation.docker = {
