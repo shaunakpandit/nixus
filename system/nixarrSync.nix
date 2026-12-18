@@ -1,5 +1,6 @@
 # What nixarr's settings-sync doesn't cover, applied on every boot through the apps' local APIs:
-# logins, root folders, Lidarr's download clients (and Soulseek indexer) and track naming, Bazarr, qui, and Seerr's
+# logins, root folders, Lidarr's download clients (and Soulseek indexer), Plex connection, track naming and
+# clean-edit release profile, Bazarr, qui, and Seerr's
 # Sonarr/Radarr servers.
 # Every step checks before it writes, so reruns change nothing.
 #
@@ -117,7 +118,8 @@ let
     # boot (slskd before its first login) is still added; Lidarr's health checks flag it until it's up.
     # An existing one gets the declared fields back if they drifted. Lidarr returns secrets as ******** (and keeps
     # the stored one when sent back), so those are set on creation and never compared.
-    ensure_provider() { # <downloadclient|indexer> <implementation> <name> <json object of field values>
+    # A new notification gets every event its type supports (onX = supportsOnX).
+    ensure_provider() { # <downloadclient|indexer|notification> <implementation> <name> <json object of field values>
       local fill='.fields |= map(.name as $field | if $values | has($field) then .value = $values[$field] else . end)'
       local existing
       existing=$(api lidarr GET "/$1" | jq -c --arg implementation "$2" 'first(.[] | select(.implementation == $implementation)) // empty')
@@ -126,7 +128,9 @@ let
           | jq --arg implementation "$2" --arg name "$3" --argjson values "$4" \
               ".[] | select(.implementation == \$implementation) | .name = \$name | .enable = true
                | .enableRss = (.supportsRss // false) | .enableAutomaticSearch = (.supportsSearch // false)
-               | .enableInteractiveSearch = (.supportsSearch // false) | $fill" \
+               | .enableInteractiveSearch = (.supportsSearch // false)
+               | reduce (keys[] | select(startswith(\"supportsOn\"))) as \$key (.; .[\"on\" + (\$key | ltrimstr(\"supportsOn\"))] = .[\$key])
+               | $fill" \
           | api lidarr POST "/$1?forceSave=true" --data @- >/dev/null
       elif jq -e --argjson values "$4" \
           'any(.fields[]; .name as $field | .value as $value
@@ -166,12 +170,25 @@ let
         echo "no SLSKD_API_KEY in ${config.services.slskd.environmentFile}; skipping Lidarr's Soulseek" >&2
       fi
     ''}
+    ${lib.optionalString (config.nixarr.plex.enable && config.sops.secrets ? plex_token) ''
+      # Plex's own library scanning is off, so without this, imports never show up until a manual scan.
+      ensure_provider notification PlexServer Plex "$(jq -n --arg token "$(cat ${config.sops.secrets.plex_token.path})" \
+        '{host: "127.0.0.1", port: 32400, authToken: $token, updateLibrary: true}')"
+    ''}
 
     # Lidarr ships with renaming off, which skips its track format (album folder included) and drops every
     # track loose in the artist folder, so Plex merges an artist's albums into one.
     naming=$(api lidarr GET /config/naming)
     if jq -e '.renameTracks | not' <<< "$naming" >/dev/null; then
       jq '.renameTracks = true' <<< "$naming" | api lidarr PUT "/config/naming/$(jq .id <<< "$naming")" --data @- >/dev/null
+    fi
+
+    # Reject downloads that name themselves clean edits; Clean Bandit is an artist. This can't stop Lidarr matching
+    # explicit files to a clean MusicBrainz release (their track lists are identical); pin those per album.
+    clean='/\b(clean(?!\s*bandit)|edited|censored)\b/i'
+    if ! api lidarr GET /releaseprofile | jq -e --arg term "$clean" 'any(.[]; .ignored | index($term))' >/dev/null; then
+      jq -n --arg term "$clean" '{enabled: true, required: [], ignored: [$term], indexerId: 0, tags: []}' \
+        | api lidarr POST /releaseprofile --data @- >/dev/null
     fi
 
     # nixarr's bazarr settings-sync posts JSON, which Bazarr ignores (it reads form fields), so it never links.
