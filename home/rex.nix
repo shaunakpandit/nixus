@@ -306,6 +306,8 @@ in
     "Workspace.activePaneBorderColor" = "cyan";
     # Stands in for the tmux status bar's PREFIX indicator.
     "Workspace.showsKeySequenceHints" = true;
+    # Lets `rex open` in any session, remote ones included, open URLs here (lazygit's O for a PR).
+    "rex.client.remoteControl" = true;
   };
   # The theme list is binary data, which targets.darwin.defaults can't write.
   home.activation.rexTheme = lib.mkIf pkgs.stdenv.hostPlatform.isDarwin (
