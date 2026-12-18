@@ -14,6 +14,7 @@ import json
 import os
 import re
 import shutil
+import sqlite3
 import subprocess
 import sys
 import zipfile
@@ -31,7 +32,7 @@ REJECT = {
 # Never worth keeping. Anything else in REJECT is accepted once a title has been rejected this many times, since a
 # flawed copy beats Shelfmark running out of releases and the book never arriving.
 UNUSABLE = {"a different book", "broken epub", "possibly a sample", "pdf without text layer", "scanned images, little text"}
-TRIES_BEFORE_SETTLING = 3
+TRIES_BEFORE_SETTLING = 3  # failed releases Shelfmark has recorded for the request
 
 
 def read(zip_file, name):
@@ -222,12 +223,20 @@ def is_other_book(notes, title, author):
     return bool(short_title.strip()) and phrase(short_title) not in own and (not surname or phrase(surname) not in own)
 
 
-def rejections(directory, title):
+def requested_book(task):
+    """The book this download was for: Shelfmark passes the release's name ("Hyperion 1 Hyperion 0575099968 b f 281"),
+    so the request's own title, author and failed releases come from its database, which links the two."""
     try:
-        with open(os.path.join(directory, "log.tsv")) as rows:
-            return sum(1 for row in rows if row.split("\t")[1:3] == ["rejected", str(title)])
-    except FileNotFoundError:
-        return 0
+        with sqlite3.connect(f"file:{os.environ['CONFIG_DIR']}/users.db?mode=ro", uri=True) as database:
+            row = database.execute(
+                "select r.book_data from download_history h join download_requests r on r.id = h.request_id "
+                "where h.task_id = ?", (task.get("task_id"),)).fetchone()
+    except (KeyError, sqlite3.Error):
+        row = None
+    book = json.loads(row[0]) if row else {}
+    # Without a request (a manual download), the release name minus ISBNs and LibGen's "b f 123" ids.
+    fallback = re.sub(r"\b[\dxX]{9,13}\b;?|\bb [fl] \d+$", "", task.get("title") or "").strip()
+    return book.get("title") or fallback, book.get("author") or task.get("author") or "", len(book.get("failed_releases") or [])
 
 
 def log(directory, **entry):
@@ -245,19 +254,20 @@ def hook(payload):
         return 0
     files = [p for p in payload.get("paths", {}).get("final_paths", []) if os.path.isfile(p)]
     readable = [p for p in files if p.lower().endswith((".epub", ".pdf"))]
+    title, author, tries = requested_book(task)
     results = {path: audit(path) for path in readable}
     for path, (issues, notes) in results.items():
-        if is_other_book(notes, task.get("title"), task.get("author")):
+        if is_other_book(notes, title, author):
             issues.append("a different book")
     problems = sorted({issue for issues, _ in results.values() for issue in issues if issue in REJECT})
     directory = os.environ.get("EBOOK_AUDIT_DIR", ".")
-    settled = bool(problems) and not set(problems) & UNUSABLE and rejections(directory, task.get("title")) >= TRIES_BEFORE_SETTLING
+    settled = bool(problems) and not set(problems) & UNUSABLE and tries >= TRIES_BEFORE_SETTLING
     if settled:
         problems = []
     protocol = "http" if task.get("source") != "prowlarr" else "torrent" if payload.get("transfer", {}).get("is_torrent") else "nzb"
     first_notes = next(iter(results.values()), ([], {}))[1]
     log(directory, time=datetime.datetime.now().isoformat(timespec="seconds"), verdict="rejected" if problems else "settled" if settled else "accepted",
-        title=task.get("title"), author=task.get("author"), source=task.get("source"), protocol=protocol,
+        title=title, author=author, source=task.get("source"), protocol=protocol,
         issues="; ".join(sorted({i for issues, _ in results.values() for i in issues})),
         converter=first_notes.get("converter", ""), words=first_notes.get("words", ""),
         files="; ".join(os.path.basename(p) for p in files))
@@ -295,6 +305,7 @@ def main(arguments):
 
 
 assert phrase("Zoe's Tale") == " zoes tale "
+assert requested_book({"title": "Hyperion 1 Hyperion 0575099968; 9780575099968 b f 2816532", "author": "Dan Simmons"})[0] == "Hyperion 1 Hyperion"
 assert is_other_book({"title": "Time's Eye", "creator": "Arthur C. Clarke"}, "Time", "Stephen Baxter")
 assert not is_other_book({"title": "Manifold: Time", "creator": "Stephen Baxter"}, "Time", "Stephen Baxter")
 assert not is_other_book({"title": "Culture 1", "creator": "Banks, Iain M"}, "Consider Phlebas", "Banks, Iain M.")
