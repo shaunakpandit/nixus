@@ -28,6 +28,7 @@ in
     ../../containers/unbound.nix
     ../../containers/pihole.nix
     ../../containers/glance-remote.nix
+    ../../containers/grimmory.nix
   ];
 
   # Read every service's logs (nixarr, samba, zfs) without sudo.

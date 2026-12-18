@@ -10,7 +10,6 @@
     ../../system/rex.nix
     # ../../containers/portainer.nix
     ../../containers/openwebui.nix
-    ../../containers/grimmory.nix
     ../../containers/craftycontroller.nix
     ../../containers/monitoring.nix
   ];

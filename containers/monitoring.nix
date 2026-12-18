@@ -23,10 +23,6 @@ let
       url = "http://${thoth}:3000";
     }
     {
-      name = "Grimmory";
-      url = "http://${thoth}:6060";
-    }
-    {
       name = "Crafty Controller";
       url = "https://${thoth}:8443";
       insecure = true; # self-signed cert
@@ -59,6 +55,9 @@ let
       (onRama "Prowlarr" 9696 "/ping")
       (onRama "Bazarr" 6767 "/")
       (onRama "qui (qBittorrent)" 5252 "/")
+      (onRama "Audiobookshelf" 9292 "/healthcheck")
+      (onRama "Shelfmark" 8084 "/api/health")
+      (onRama "Grimmory" 6060 "/")
     ];
 
   dnsCheck = {

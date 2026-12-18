@@ -8,25 +8,15 @@
 let
   c = config.lib.stylix.colors.withHashtag;
 
-  # thoth's LAN address. It is also advertised as a tailscale subnet route
+  # LAN addresses. They are also advertised as tailscale subnet routes
   # (system/tailscale.nix), so the same links work away from home.
-  thoth = config.var.homelab.thoth;
+  inherit (config.var.homelab) thoth rama;
 
-  # Keep in sync with containers/ and the firewall in hosts/thoth/configuration.nix.
+  # Keep in sync with containers/, system/books.nix, and the firewall in hosts/thoth/configuration.nix.
   sections = [
     {
       title = "thoth";
       groups = [
-        {
-          name = "media";
-          links = [
-            {
-              name = "Grimmory";
-              url = "http://${thoth}:6060";
-              note = ":6060";
-            }
-          ];
-        }
         {
           name = "ai";
           links = [
@@ -49,6 +39,31 @@ let
               name = "Dynmap";
               url = "http://${thoth}:8123";
               note = ":8123";
+            }
+          ];
+        }
+      ];
+    }
+    {
+      title = "rama";
+      groups = [
+        {
+          name = "books";
+          links = [
+            {
+              name = "Grimmory";
+              url = "http://${rama}:6060";
+              note = ":6060";
+            }
+            {
+              name = "Audiobookshelf";
+              url = "http://${rama}:9292";
+              note = ":9292";
+            }
+            {
+              name = "Shelfmark";
+              url = "http://${rama}:8084";
+              note = ":8084";
             }
           ];
         }
