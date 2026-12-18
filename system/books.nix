@@ -14,10 +14,6 @@ let
   audiobookshelf = "http://127.0.0.1:${toString config.nixarr.audiobookshelf.port}";
   shelfmark = "http://127.0.0.1:${toString config.nixarr.shelfmark.port}";
   secretsEnv = "/run/shelfmark/secrets.env";
-  # Optional. With it, Shelfmark searches Hardcover's metadata and downloads every book on your Hardcover
-  # "Want to Read" shelf as an EPUB (Goodreads has no API; import its CSV export into Hardcover). One-time:
-  #   sudo install -m 600 /dev/stdin /data/.secret/hardcover.api-key <<< '<hc_pat_... from hardcover.app/account/api>'
-  hardcoverKey = "/data/.secret/hardcover.api-key";
 
   # Subscribed in Audiobookshelf; each new episode downloads when it's published.
   podcasts = [
@@ -79,11 +75,20 @@ in
     DESTINATION_AUDIOBOOK = "${library}/audiobooks";
     CALIBRE_WEB_URL = "http://${rama}:6060";
     AUDIOBOOK_LIBRARY_URL = "http://${rama}:${toString config.nixarr.audiobookshelf.port}";
-    # Used only once hardcoverKey exists.
+    # Hardcover's metadata for search, and every book on its "Want to Read" shelf downloaded as an EPUB.
+    # Goodreads has no API; import its CSV export into Hardcover.
+    HARDCOVER_ENABLED = "true";
+    METADATA_PROVIDER = "hardcover";
+    HARDCOVER_SYNC_ENABLED = "true";
     HARDCOVER_SYNC_CONTENT_TYPE = "ebook";
+    AUTO_DOWNLOAD_ENABLED = "true";
   };
 
-  systemd.tmpfiles.rules = [ "z ${hardcoverKey} 0600 root root -" ];
+  # The hc_pat_... token from hardcover.app/account/api, in secrets/rama.yaml.
+  sops.secrets.hardcover_api_key.restartUnits = [
+    "shelfmark-secrets.service"
+    "shelfmark.service"
+  ];
 
   systemd.services = {
     # nixarr lets Audiobookshelf write only its state dir, so podcast downloads would fail.
@@ -103,6 +108,7 @@ in
       after = [
         "prowlarr-api.service"
         "sabnzbd-api.service"
+        "sops-install-secrets.service"
       ];
       wants = [
         "prowlarr-api.service"
@@ -117,13 +123,9 @@ in
         secrets=${stateDir}/secrets
         [ -s "$secrets/shelfmark.api-key" ] || ${lib.getExe pkgs.openssl} rand -hex 32 > "$secrets/shelfmark.api-key"
         mkdir -p ${dirOf secretsEnv}
-        printf 'SHELFMARK_API_KEY=%s\nPROWLARR_API_KEY=%s\nSABNZBD_API_KEY=%s\n' \
+        printf 'SHELFMARK_API_KEY=%s\nPROWLARR_API_KEY=%s\nSABNZBD_API_KEY=%s\nHARDCOVER_API_KEY=%s\n' \
           "$(cat "$secrets/shelfmark.api-key")" "$(cat "$secrets/prowlarr.api-key")" \
-          "$(cat "$secrets/sabnzbd.api-key")" > ${secretsEnv}
-        if [ -s ${hardcoverKey} ]; then
-          printf 'HARDCOVER_API_KEY=%s\nHARDCOVER_ENABLED=true\nMETADATA_PROVIDER=hardcover\nHARDCOVER_SYNC_ENABLED=true\nAUTO_DOWNLOAD_ENABLED=true\n' \
-            "$(cat ${hardcoverKey})" >> ${secretsEnv}
-        fi
+          "$(cat "$secrets/sabnzbd.api-key")" "$(cat ${config.sops.secrets.hardcover_api_key.path})" > ${secretsEnv}
       '';
     };
 
