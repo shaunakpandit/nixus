@@ -82,13 +82,29 @@ in
     HARDCOVER_SYNC_ENABLED = "true";
     HARDCOVER_SYNC_CONTENT_TYPE = "ebook";
     AUTO_DOWNLOAD_ENABLED = "true";
+    # Book-level requests made outside the Hardcover sync (UI or API) need the request workflow, and a
+    # shelf import can leave far more than the default 20 pending at once.
+    REQUESTS_ENABLED = "true";
+    MAX_PENDING_REQUESTS_PER_USER = "1000";
+    # The defaults plus PDF: most textbooks and papers exist only as PDFs, and Grimmory reads them.
+    SUPPORTED_FORMATS = "epub,mobi,azw3,fb2,djvu,cbz,cbr,pdf";
+    # LibGen's own search (not Anna's Archive, which is gone) for academic books Usenet and torrents lack.
+    # Prowlarr first, so retail EPUBs win when both have a book. Mirrors come from sops (LIBGEN_MIRROR_URLS).
+    LIBGEN_SEARCH_ENABLED = "true";
+    AUTO_DOWNLOAD_EBOOK_SOURCE_PRIORITY = builtins.toJSON [
+      { id = "prowlarr"; }
+      { id = "libgen"; }
+    ];
   };
 
-  # The hc_pat_... token from hardcover.app/account/api, in secrets/rama.yaml.
-  sops.secrets.hardcover_api_key.restartUnits = [
-    "shelfmark-secrets.service"
-    "shelfmark.service"
-  ];
+  # In secrets/rama.yaml: the hc_pat_... token from hardcover.app/account/api, and comma-separated LibGen
+  # mirrors (kept out of this public repo).
+  sops.secrets = lib.genAttrs [ "hardcover_api_key" "libgen_mirror_urls" ] (_: {
+    restartUnits = [
+      "shelfmark-secrets.service"
+      "shelfmark.service"
+    ];
+  });
 
   systemd.services = {
     # nixarr lets Audiobookshelf write only its state dir, so podcast downloads would fail.
@@ -123,9 +139,10 @@ in
         secrets=${stateDir}/secrets
         [ -s "$secrets/shelfmark.api-key" ] || ${lib.getExe pkgs.openssl} rand -hex 32 > "$secrets/shelfmark.api-key"
         mkdir -p ${dirOf secretsEnv}
-        printf 'SHELFMARK_API_KEY=%s\nPROWLARR_API_KEY=%s\nSABNZBD_API_KEY=%s\nHARDCOVER_API_KEY=%s\n' \
+        printf 'SHELFMARK_API_KEY=%s\nPROWLARR_API_KEY=%s\nSABNZBD_API_KEY=%s\nHARDCOVER_API_KEY=%s\nLIBGEN_MIRROR_URLS=%s\n' \
           "$(cat "$secrets/shelfmark.api-key")" "$(cat "$secrets/prowlarr.api-key")" \
-          "$(cat "$secrets/sabnzbd.api-key")" "$(cat ${config.sops.secrets.hardcover_api_key.path})" > ${secretsEnv}
+          "$(cat "$secrets/sabnzbd.api-key")" "$(cat ${config.sops.secrets.hardcover_api_key.path})" \
+          "$(cat ${config.sops.secrets.libgen_mirror_urls.path})" > ${secretsEnv}
       '';
     };
 
