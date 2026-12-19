@@ -29,12 +29,12 @@ REJECT = {
     "scanned images, little text", "possibly a sample", "pdf without text layer", "broken epub",
     "a different book", "format the audit can't read",
 }
-# Ebook formats the audit can't open. Rejected so an EPUB is found instead, but not unusable: a book that only
-# exists as MOBI still arrives once it has failed TRIES_BEFORE_SETTLING times.
+# Ebook formats the audit can't open, so it can't tell a sample or the wrong book either: never accepted.
 UNREADABLE_FORMATS = (".azw3", ".azw", ".mobi", ".kfx", ".prc", ".fb2", ".djvu", ".lit", ".rtf", ".txt", ".doc", ".docx")
 # Never worth keeping. Anything else in REJECT is accepted once a title has been rejected this many times, since a
 # flawed copy beats Shelfmark running out of releases and the book never arriving.
-UNUSABLE = {"a different book", "broken epub", "possibly a sample", "pdf without text layer", "scanned images, little text"}
+UNUSABLE = {"a different book", "broken epub", "possibly a sample", "pdf without text layer", "scanned images, little text",
+            "format the audit can't read"}
 TRIES_BEFORE_SETTLING = 3  # failed releases Shelfmark has recorded for the request
 
 
