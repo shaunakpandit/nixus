@@ -273,6 +273,373 @@ in
     assert lib.assertMsg (failures == [ ]) "ports.nix publishedPort: ${builtins.toJSON failures}";
     pkgs.emptyFile;
 
+  # system/mediaStatus.jq on one response of each shape the apps send: finished, declined and available requests
+  # drop out, a Shelfmark request with a live task shows once, and progress and ETA come out as numbers.
+  media-status-normalise =
+    let
+      now = 1797600000;
+      input = {
+        inherit now;
+        seerr = [
+          {
+            status = 1;
+            type = "movie";
+            title = "Awaiting approval";
+            media.status = 2;
+          }
+          {
+            status = 2;
+            type = "movie";
+            title = "Downloading";
+            media = {
+              status = 3;
+              downloadStatus = [
+                {
+                  size = 1000;
+                  sizeLeft = 250;
+                  estimatedCompletionTime = "2026-12-18T13:50:00.000Z"; # now + 30 minutes
+                }
+              ];
+            };
+          }
+          {
+            status = 2;
+            type = "tv";
+            title = "Searching";
+            seasons = [
+              { seasonNumber = 1; }
+              { seasonNumber = 2; }
+            ];
+            media.status = 3;
+          }
+          {
+            status = 5;
+            type = "movie";
+            title = "Completed";
+            media.status = 5;
+          }
+          {
+            status = 3;
+            type = "movie";
+            title = "Declined";
+            media.status = 1;
+          }
+          {
+            status = 2;
+            type = "movie";
+            title = "Already available";
+            media.status = 5;
+          }
+        ];
+        lidarr = {
+          wanted = 54;
+          queue = [
+            {
+              artist.artistName = "Artist";
+              album.title = "Importing";
+              status = "completed";
+              trackedDownloadState = "importPending";
+              size = 200;
+              sizeleft = 0;
+            }
+            {
+              artist.artistName = "Artist";
+              album.title = "Blocked";
+              status = "completed";
+              trackedDownloadStatus = "warning";
+              trackedDownloadState = "importBlocked";
+              size = 200;
+              sizeleft = 0;
+              statusMessages = [ { messages = [ "No files found are eligible for import" ]; } ];
+            }
+          ];
+        };
+        shelfmark = {
+          status = {
+            downloading.a = {
+              title = "Live";
+              author = "Writer";
+              content_type = "book (fiction)";
+              status = "downloading";
+              progress = 40;
+              request_id = 10;
+            };
+            complete.b = {
+              title = "Done";
+              status = "complete";
+              request_id = 13;
+            };
+          };
+          requests = [
+            {
+              id = 10;
+              status = "fulfilled";
+              delivery_state = "downloading";
+              content_type = "ebook";
+              book_data.title = "Live";
+            }
+            {
+              id = 11;
+              status = "pending";
+              delivery_state = "none";
+              content_type = "audiobook";
+              book_data.title = "Wanted";
+            }
+            {
+              id = 12;
+              status = "fulfilled";
+              delivery_state = "error";
+              content_type = "ebook";
+              book_data.title = "Failed";
+              last_failure_reason = "Retrying after a 10-minute cooldown";
+            }
+            {
+              id = 13;
+              status = "fulfilled";
+              delivery_state = "complete";
+              content_type = "ebook";
+              book_data.title = "Done";
+            }
+            {
+              id = 14;
+              status = "rejected";
+              delivery_state = "none";
+              content_type = "ebook";
+              book_data.title = "Rejected";
+            }
+          ];
+        };
+        podcasts = [
+          {
+            currentDownload = {
+              podcastTitle = "Show";
+              episodeDisplayTitle = "Episode 2";
+            };
+            queue = [ ];
+          }
+        ];
+        errors = [ ];
+      };
+      # [kind, state, title, percent, eta seconds, detail]
+      expected = builtins.toJSON {
+        updated = now;
+        wanted.music = 54;
+        requests = [
+          [
+            "ebook"
+            "downloading"
+            "Live — Writer"
+            40
+            null
+            null
+          ]
+          [
+            "movie"
+            "downloading"
+            "Downloading"
+            75
+            1800
+            null
+          ]
+          [
+            "podcast"
+            "downloading"
+            "Show — Episode 2"
+            null
+            null
+            null
+          ]
+          [
+            "music"
+            "importing"
+            "Artist — Importing"
+            100
+            null
+            null
+          ]
+          [
+            "tv"
+            "searching"
+            "Searching"
+            null
+            null
+            "Season 1, 2"
+          ]
+          [
+            "audiobook"
+            "pending"
+            "Wanted"
+            null
+            null
+            null
+          ]
+          [
+            "movie"
+            "pending"
+            "Awaiting approval"
+            null
+            null
+            null
+          ]
+          [
+            "ebook"
+            "failed"
+            "Failed"
+            null
+            null
+            "Retrying after a 10-minute cooldown"
+          ]
+          [
+            "music"
+            "failed"
+            "Artist — Blocked"
+            100
+            null
+            "No files found are eligible for import"
+          ]
+        ];
+      };
+    in
+    pkgs.runCommandLocal "media-status-normalise" { nativeBuildInputs = [ pkgs.jq ]; } ''
+      jq -f ${./system/mediaStatus.jq} ${pkgs.writeText "input.json" (builtins.toJSON input)} \
+        | jq -cS '{updated, wanted, requests: [.requests[] | [.kind, .state, .title,
+            (.progress | if . then . * 100 | round else . end), .eta, .detail]]}' > actual.json
+      echo '${expected}' | jq -cS . > expected.json
+      diff expected.json actual.json || { echo "system/mediaStatus.jq: output differs (expected, then actual)" >&2; exit 1; }
+      touch $out
+    '';
+
+  # rama's Prometheus rules (system/mediaStatus.nix) against synthetic series: the library counts add up, and each
+  # problem alert fires on its fault but not on noise (Sonarr's update notice, a healthy pool, a fresh handshake).
+  media-status-rules =
+    let
+      series = name: values: {
+        series = name;
+        inherit values;
+      };
+      tests = builtins.toJSON {
+        rule_files = [
+          (pkgs.writeText "rules.yml" (lib.concatStringsSep "\n" hosts.rama.config.services.prometheus.rules))
+        ];
+        evaluation_interval = "1m";
+        tests = [
+          {
+            interval = "1m";
+            input_series = [
+              (series ''lidarr_system_health_issues{message="Indexers unavailable",source="IndexerStatusCheck",type="warning"}'' "1x10")
+              (series ''sonarr_system_health_issues{message="Sonarr v5 is in beta",source="ServerSideNotificationService",type="warning"}'' "1x10")
+              (series "radarr_system_status" "1x10")
+              (series "lidarr_system_status" "1x5 0x5")
+              (series "radarr_movie_downloaded_total" "6x10")
+              (series ''media_library_items{kind="ebook"}'' "150+1x10")
+              (series ''node_zfs_zpool_state{zpool="tank",state="online"}'' "1x10")
+              (series ''node_zfs_zpool_state{zpool="tank",state="degraded"}'' "0x10")
+              (series "wireguard_latest_handshake_seconds" "0+60x10") # a handshake every minute
+              (series "media_status_updated_seconds" "0+60x10")
+            ];
+            promql_expr_test = [
+              {
+                expr = "media:library_items";
+                eval_time = "10m";
+                exp_samples = [
+                  {
+                    labels = ''media:library_items{kind="movie"}'';
+                    value = 6;
+                  }
+                  {
+                    labels = ''media:library_items{kind="ebook"}'';
+                    value = 160;
+                  }
+                ];
+              }
+            ];
+            alert_rule_test =
+              map
+                (alertname: {
+                  inherit alertname;
+                  eval_time = "10m";
+                  exp_alerts = [ ];
+                })
+                [
+                  "ZpoolUnhealthy"
+                  "VpnHandshake"
+                  "MediaStatusStale"
+                ]
+              ++ [
+                {
+                  alertname = "ArrHealth";
+                  eval_time = "10m";
+                  exp_alerts = [
+                    {
+                      exp_labels = {
+                        app = "lidarr";
+                        message = "Indexers unavailable";
+                        source = "IndexerStatusCheck";
+                        type = "warning";
+                      };
+                      exp_annotations.summary = "lidarr: Indexers unavailable";
+                    }
+                  ];
+                }
+                {
+                  # Down from minute 6, so not yet for 5 minutes at 10 and firing at 11.
+                  alertname = "AppUnreachable";
+                  eval_time = "10m";
+                  exp_alerts = [ ];
+                }
+                {
+                  alertname = "AppUnreachable";
+                  eval_time = "11m";
+                  exp_alerts = [
+                    {
+                      exp_labels.app = "lidarr";
+                      exp_annotations.summary = "lidarr isn't answering its API";
+                    }
+                  ];
+                }
+              ];
+          }
+          {
+            # The pool degrades and the VPN stops handshaking at minute 0.
+            interval = "1m";
+            input_series = [
+              (series ''node_zfs_zpool_state{zpool="tank",state="degraded"}'' "1x10")
+              (series "wireguard_latest_handshake_seconds" "0x10")
+            ];
+            alert_rule_test = [
+              {
+                alertname = "ZpoolUnhealthy";
+                eval_time = "10m";
+                exp_alerts = [
+                  {
+                    exp_labels = {
+                      zpool = "tank";
+                      state = "degraded";
+                    };
+                    exp_annotations.summary = "zpool tank is degraded";
+                  }
+                ];
+              }
+              {
+                alertname = "VpnHandshake";
+                eval_time = "11m";
+                exp_alerts = [
+                  {
+                    exp_labels = { };
+                    exp_annotations.summary = "no WireGuard handshake with the VPN for 11m 0s: torrents are offline";
+                  }
+                ];
+              }
+            ];
+          }
+        ];
+      };
+    in
+    pkgs.runCommandLocal "media-status-rules" { } ''
+      ${lib.getExe' pkgs.prometheus.cli "promtool"} test rules ${pkgs.writeText "tests.yml" tests}
+      touch $out
+    '';
+
   # Hosts evaluate only the theme they select, so render every theme on t14. Interpolating every
   # catalog wallpaper fetches it, which catches a wrong hash before a theme uses it.
   # Rex skips a bad call in init.lua (or the whole file on a Lua syntax error) with only a warning in

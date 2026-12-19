@@ -204,11 +204,12 @@ in
           jq '{newRoot: .}' <<< "$credentials" \
             | curl -fsS -H 'Content-Type: application/json' --data @- ${audiobookshelf}/init >/dev/null
         fi
-        if ! token=$(curl -fsS -H 'Content-Type: application/json' --data "$credentials" ${audiobookshelf}/login \
-            | jq -er .user.accessToken); then
+        if ! user=$(curl -fsS -H 'Content-Type: application/json' --data "$credentials" ${audiobookshelf}/login \
+            | jq -ec .user); then
           echo "audiobookshelf: login as $username failed; its root account has another name or password" >&2
           exit 1
         fi
+        token=$(jq -er .accessToken <<< "$user")
         abs() { # <method> <path> [curl args...]
           local method=$1 path=$2
           shift 2
@@ -252,6 +253,13 @@ in
               | .[:${builtins.toJSON backlog}] | map(select(.enclosure.url as $url | $had | index($url) | not))')
           [ "$missing" = "[]" ] || abs POST "/podcasts/$item/download-episodes" --data @- <<< "$missing" >/dev/null
         done
+
+        # A key that doesn't expire, for media-status (mediaStatus.nix). Audiobookshelf shows it only once, on creation.
+        abs_key=${stateDir}/secrets/audiobookshelf.api-key
+        if [ ! -s "$abs_key" ]; then
+          (umask 077; jq '{name: "media-status", userId: .id, isActive: true}' <<< "$user" \
+            | abs POST /api-keys --data @- | jq -er .apiKey.apiKey > "$abs_key")
+        fi
 
         # Shelfmark's API key acts as an admin even before any user exists; the first user is made an admin.
         shelfmark() { # <method> <path> [curl args...]

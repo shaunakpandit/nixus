@@ -178,6 +178,7 @@ in
     ./nixarrSync.nix
     ./dispatcharr.nix
     ./books.nix
+    ./mediaStatus.nix
   ];
 
   # wg.conf holds the WireGuard private key; a plain `cp` left it world-readable.

@@ -197,6 +197,199 @@ let
     }) services;
   };
 
+  # The Media page reads rama's Prometheus and media-status (system/mediaStatus.nix opens both ports).
+  prometheus = "http://${rama}:9090/api/v1";
+  kinds = [
+    {
+      kind = "movie";
+      one = "Movie";
+      library = "Movies";
+    }
+    {
+      kind = "tv";
+      one = "TV";
+      library = "TV episodes";
+    }
+    {
+      kind = "music";
+      one = "Music";
+      library = "Tracks";
+    }
+    {
+      kind = "audiobook";
+      one = "Audiobook";
+      library = "Audiobooks";
+    }
+    {
+      kind = "podcast";
+      one = "Podcast";
+      library = "Podcast episodes";
+    }
+    {
+      kind = "ebook";
+      one = "Ebook";
+      library = "Ebooks";
+    }
+  ];
+  # One Prometheus query per widget: each series gets a key the template looks up, where $1 is its kind ("$1:items"
+  # gives "movie:items"). Not ''${1}: glance reads that as an environment variable.
+  tagged = key: expr: ''label_replace(${expr}, "key", "${key}", "kind", "(.*)")'';
+  result = key: ''$.JSON.Get "data.result.#(metric.key==\"${key}\")"'';
+  promWidget = title: cache: query: template: {
+    type = "custom-api";
+    inherit title cache template;
+    url = "${prometheus}/query";
+    parameters = { inherit query; };
+  };
+
+  requestsWidget = {
+    type = "custom-api";
+    title = "Requests";
+    cache = "1m";
+    url = "http://${rama}:9097/status.json";
+    template = ''
+      {{ $requests := .JSON.Array "requests" }}
+      {{ if eq (len $requests) 0 }}
+      <p class="color-subdue">Nothing in flight</p>
+      {{ else }}
+      <ul class="list list-gap-14 collapsible-container" data-collapse-after="8">
+        {{ range $requests }}
+        {{ $state := .String "state" }}{{ $kind := .String "kind" }}{{ $eta := .Int "eta" }}
+        <li>
+          <div class="flex justify-between items-center gap-10">
+            <span class="color-highlight text-truncate">{{ .String "title" }}</span>
+            <span class="size-h6 shrink-0 {{ if eq $state "failed" }}color-negative{{ else if eq $state "downloading" }}color-primary{{ else }}color-subdue{{ end }}">{{ $state }}</span>
+          </div>
+          <ul class="list-horizontal-text size-h6 color-subdue">
+            <li>${
+              lib.concatMapStringsSep "{{ else }}" (kind: ''{{ if eq $kind "${kind.kind}" }}${kind.one}'') kinds
+            }${lib.concatMapStrings (_: "{{ end }}") kinds}</li>
+            {{ if ne (.String "progress") "" }}<li>{{ mul (.Float "progress") 100 | toInt }}%</li>{{ end }}
+            {{ if ge $eta 3600 }}<li>~{{ div $eta 3600 }}h left</li>{{ else if gt $eta 0 }}<li>~{{ add (div $eta 60) 1 }}m left</li>{{ end }}
+            {{ with .String "detail" }}<li class="text-truncate">{{ . }}</li>{{ end }}
+          </ul>
+          {{ if and (ne (.String "progress") "") (ne $state "failed") }}
+          <div class="progress-bar margin-top-5"><div class="progress-value" style="--percent: {{ mul (.Float "progress") 100 | toInt }}"></div></div>
+          {{ end }}
+        </li>
+        {{ end }}
+      </ul>
+      {{ end }}
+      {{ with .JSON.Int "wanted.music" }}<p class="size-h6 color-subdue margin-top-10">{{ formatNumber . }} albums wanted in Lidarr</p>{{ end }}
+      {{ range .JSON.Array "errors" }}<p class="size-h6 color-negative margin-top-5">{{ .String "" }}</p>{{ end }}
+    '';
+  };
+
+  libraryWidget =
+    promWidget "Library" "5m"
+      (lib.concatStringsSep " or " [
+        (tagged "$1:items" "media:library_items")
+        (tagged "$1:gb" "media:library_bytes / 1e9")
+        (tagged "$1:week" "media:library_items - media:library_items offset 7d")
+        ''label_replace(node_filesystem_avail_bytes{mountpoint="/data/media"} / 1e12, "key", "free", "", "")''
+      ])
+      ''
+        <ul class="list list-gap-10">
+          ${lib.concatMapStrings (kind: ''
+            {{ $items := ${result "${kind.kind}:items"} }}{{ $week := ${result "${kind.kind}:week"} }}
+            {{ if $items.Exists "value" }}
+            <li class="flex justify-between items-center gap-10">
+              <div class="min-width-0">
+                <div class="color-highlight">${kind.library}</div>
+                <ul class="list-horizontal-text size-h6 color-subdue">
+                  <li>{{ printf "%.0f" ((${result "${kind.kind}:gb"}).Float "value.1") }} GB</li>
+                  {{ $delta := $week.Float "value.1" | toInt }}{{ if gt $delta 0 }}<li class="color-positive">+{{ formatNumber $delta }} this week</li>{{ end }}
+                </ul>
+              </div>
+              <div class="size-h3 color-highlight">{{ $items.Float "value.1" | toInt | formatNumber }}</div>
+            </li>
+            {{ end }}
+          '') kinds}
+        </ul>
+        {{ $free := ${result "free"} }}
+        {{ if $free.Exists "value" }}<p class="size-h6 color-subdue margin-top-10">{{ printf "%.1f" ($free.Float "value.1") }} TB free on the tank</p>{{ end }}
+      '';
+
+  downloadsWidget =
+    promWidget "Downloads" "1m"
+      (lib.concatMapStringsSep " or " (stat: tagged stat.key stat.expr) [
+        {
+          key = "torrents";
+          expr = ''sum(qbittorrent_torrent_states{name=~"downloading|stalledDL|metaDL|forcedDL|queuedDL|checkingDL"})'';
+        }
+        {
+          key = "torrent_speed";
+          expr = "sum(qbittorrent_global_download_speed_bytes) / 1e6";
+        }
+        {
+          key = "usenet";
+          expr = "sum(sabnzbd_queue_length)";
+        }
+        {
+          key = "usenet_speed";
+          expr = "sum(sabnzbd_speed_bps) / 1e6";
+        }
+        {
+          key = "handshake";
+          expr = "time() - max(wireguard_latest_handshake_seconds)";
+        }
+      ])
+      ''
+        <ul class="list list-gap-10">
+          ${lib.concatMapStrings
+            (row: ''
+              {{ $count := ${result row.count} }}
+              <li class="flex justify-between items-center">
+                <span class="color-highlight">${row.name}</span>
+                {{ if $count.Exists "value" }}
+                <span class="size-h6 color-subdue">{{ $count.Int "value.1" }} ${row.unit} · {{ printf "%.1f" ((${result row.speed}).Float "value.1") }} MB/s</span>
+                {{ else }}<span class="size-h6 color-negative">no data</span>{{ end }}
+              </li>
+            '')
+            [
+              {
+                name = "Torrents";
+                count = "torrents";
+                speed = "torrent_speed";
+                unit = "active";
+              }
+              {
+                name = "Usenet";
+                count = "usenet";
+                speed = "usenet_speed";
+                unit = "queued";
+              }
+            ]
+          }
+          {{ $handshake := ${result "handshake"} }}
+          <li class="flex justify-between items-center">
+            <span class="color-highlight">VPN handshake</span>
+            {{ if $handshake.Exists "value" }}
+            {{ $age := $handshake.Float "value.1" | toInt }}
+            <span class="size-h6 {{ if gt $age 300 }}color-negative{{ else }}color-subdue{{ end }}">{{ if ge $age 120 }}{{ div $age 60 }}m{{ else }}{{ $age }}s{{ end }} ago</span>
+            {{ else }}<span class="size-h6 color-negative">no data</span>{{ end }}
+          </li>
+        </ul>
+      '';
+
+  # Firing alerts from the rules in system/mediaStatus.nix.
+  problemsWidget = {
+    type = "custom-api";
+    title = "Problems";
+    cache = "1m";
+    url = "${prometheus}/alerts";
+    template = ''
+      {{ $firing := .JSON.Array "data.alerts.#(state==\"firing\")#" }}
+      {{ if eq (len $firing) 0 }}
+      <p class="color-positive">All clear</p>
+      {{ else }}
+      <ul class="list list-gap-10">
+        {{ range $firing }}<li class="color-negative">{{ .String "annotations.summary" }}</li>{{ end }}
+      </ul>
+      {{ end }}
+    '';
+  };
+
   glanceConfig = yaml.generate "glance.yml" {
     # Defaults to thoth's theme; each browser can pick any repo theme in glance's theme picker (kept in a cookie).
     theme = glanceTheme config.lib.themes.${config.var.theme} // {
@@ -262,7 +455,6 @@ let
             size = "full";
             widgets = [
               (monitor "Services" linkedServices)
-              (monitor "Media" mediaServices)
               {
                 type = "docker-containers";
                 title = "thoth containers";
@@ -290,6 +482,29 @@ let
                 limit = 10;
                 feeds = [ { url = "https://rss.libsyn.com/shows/604590/destinations/5264190.xml"; } ];
               }
+            ];
+          }
+        ];
+      }
+      {
+        name = "Media";
+        columns = [
+          {
+            size = "small";
+            widgets = [ libraryWidget ];
+          }
+          {
+            size = "full";
+            widgets = [
+              requestsWidget
+              (monitor "Services" mediaServices)
+            ];
+          }
+          {
+            size = "small";
+            widgets = [
+              downloadsWidget
+              problemsWidget
             ];
           }
         ];
