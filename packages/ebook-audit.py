@@ -27,8 +27,11 @@ REJECT = {
     "empty paragraphs used as spacing", "line breaks inside paragraphs", "paragraphs split mid-sentence",
     "hyphenation breaks", "garbled characters", "site watermark in text", "no table of contents",
     "scanned images, little text", "possibly a sample", "pdf without text layer", "broken epub",
-    "a different book",
+    "a different book", "format the audit can't read",
 }
+# Ebook formats the audit can't open. Rejected so an EPUB is found instead, but not unusable: a book that only
+# exists as MOBI still arrives once it has failed TRIES_BEFORE_SETTLING times.
+UNREADABLE_FORMATS = (".azw3", ".azw", ".mobi", ".kfx", ".prc", ".fb2", ".djvu", ".lit", ".rtf", ".txt", ".doc", ".docx")
 # Never worth keeping. Anything else in REJECT is accepted once a title has been rejected this many times, since a
 # flawed copy beats Shelfmark running out of releases and the book never arriving.
 UNUSABLE = {"a different book", "broken epub", "possibly a sample", "pdf without text layer", "scanned images, little text"}
@@ -207,7 +210,7 @@ def audit(path):
         return audit_epub(path)
     if path.lower().endswith(".pdf"):
         return audit_pdf(path)
-    return [], {}
+    return ["format the audit can't read"], {}
 
 
 def phrase(text):
@@ -253,11 +256,11 @@ def hook(payload):
     if task.get("content_type") == "audiobook":
         return 0
     files = [p for p in payload.get("paths", {}).get("final_paths", []) if os.path.isfile(p)]
-    readable = [p for p in files if p.lower().endswith((".epub", ".pdf"))]
+    books = [p for p in files if p.lower().endswith((".epub", ".pdf") + UNREADABLE_FORMATS)]
     title, author, tries = requested_book(task)
-    results = {path: audit(path) for path in readable}
+    results = {path: audit(path) for path in books}
     for path, (issues, notes) in results.items():
-        if is_other_book(notes, title, author):
+        if notes and is_other_book(notes, title, author):
             issues.append("a different book")
     problems = sorted({issue for issues, _ in results.values() for issue in issues if issue in REJECT})
     directory = os.environ.get("EBOOK_AUDIT_DIR", ".")

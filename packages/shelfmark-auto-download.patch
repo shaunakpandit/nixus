@@ -1,5 +1,5 @@
 --- a/shelfmark/core/auto_download.py	2026-12-18 17:17:45.553539236 -0500
-+++ b/shelfmark/core/auto_download.py	2026-12-18 18:07:15.105994726 -0500
++++ b/shelfmark/core/auto_download.py	2026-12-18 18:39:31.193061863 -0500
 @@ -564,14 +564,26 @@
      )
  
@@ -39,24 +39,25 @@
  
  # Delivery states that can mean a download never arrived. "cancelled" is deliberately absent:
  # someone chose to stop it, and it stays stopped until an admin says otherwise. The one
-@@ -1208,11 +1221,20 @@
+@@ -1208,11 +1221,21 @@
      earliest = max(c for c in (cutoff, failure_cutoff) if c is not None)
  
      stale: list[tuple[datetime, dict[str, Any], str]] = []
 -    for row in user_db.list_requests(status=RequestStatus.FULFILLED):
 +    fulfilled = user_db.list_requests(status=RequestStatus.FULFILLED)
-+    # A book that already arrived through another request is had: reviving this one downloads it again.
-+    delivered = {
-+        _book_key(row.get("book_data"))
-+        for row in fulfilled
-+        if str(row.get("delivery_state") or "").lower() == "complete"
-+    } - {None}
++    # A book that arrived through a newer request is had: reviving this one downloads it again. An older
++    # delivery doesn't count, since a newer request for a book already had is asking for a better copy.
++    newest_delivery: dict[tuple[str, str], int] = {}
++    for row in fulfilled:
++        key = _book_key(row.get("book_data"))
++        if key and str(row.get("delivery_state") or "").lower() == "complete":
++            newest_delivery[key] = max(newest_delivery.get(key, 0), int(row["id"]))
 +    for row in fulfilled:
          state = str(row.get("delivery_state") or "none").lower()
          if state not in _RETRYABLE_DELIVERY_STATES and state != _CANCELLED:
              continue
          book_data = row.get("book_data")
-+        if _book_key(book_data) in delivered:
++        if newest_delivery.get(_book_key(book_data), 0) > int(row["id"]):
 +            continue
          if provider_filter and (
              not isinstance(book_data, dict) or book_data.get("provider") != provider_filter

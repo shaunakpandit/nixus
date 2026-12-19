@@ -22,8 +22,8 @@ let
   podcasts = [
     "https://rss.libsyn.com/shows/604590/destinations/5264190.xml" # Sean Carroll's Mindscape
   ];
-  # A new subscription also downloads this many of its latest episodes.
-  backlog = 5;
+  # How many of each podcast's latest episodes are kept downloaded; null for every episode.
+  backlog = null;
 
   libraries = builtins.toJSON [
     {
@@ -228,13 +228,29 @@ in
         for feed in ${lib.escapeShellArgs podcasts}; do
           jq -e --arg feed "$feed" 'index($feed)' <<< "$subscribed" >/dev/null && continue
           podcast=$(jq -n --arg feed "$feed" '{rssFeed: $feed}' | abs POST /podcasts/feed --data @- | jq -c .podcast)
-          item=$(jq --argjson library "$podcasts" \
-              '{libraryId: $library.id, folderId: $library.folders[0].id,
-                path: ($library.folders[0].fullPath + "/" + (.metadata.title | gsub("/"; "-"))),
-                media: {metadata: .metadata, autoDownloadEpisodes: true}}' <<< "$podcast" \
-            | abs POST /podcasts --data @- | jq -r .id)
-          jq '.episodes | sort_by(-.publishedAt) | .[:${toString backlog}]' <<< "$podcast" \
-            | abs POST "/podcasts/$item/download-episodes" --data @- >/dev/null
+          jq --argjson library "$podcasts" \
+            '{libraryId: $library.id, folderId: $library.folders[0].id,
+              path: ($library.folders[0].fullPath + "/" + (.metadata.title | gsub("/"; "-"))),
+              media: {metadata: .metadata, autoDownloadEpisodes: true}}' <<< "$podcast" \
+            | abs POST /podcasts --data @- >/dev/null
+        done
+
+        # Every run, so existing subscriptions catch up too. Audiobookshelf skips an episode already queued.
+        abs GET "/libraries/$library_id/items?limit=0" | jq -r '.results[].id' | while read -r item; do
+          current=$(abs GET "/items/$item")
+          if ! feed=$(jq '{rssFeed: .media.metadata.feedUrl}' <<< "$current" | abs POST /podcasts/feed --data @- | jq -c .podcast); then
+            echo "audiobookshelf: feed of $item unreachable; skipping" >&2
+            continue
+          fi
+          # The feed lookup names the artwork `image`, but creating a podcast only fetches `imageUrl`.
+          if jq -e '.media.coverPath == null' <<< "$current" >/dev/null; then
+            jq '{url: .metadata.image}' <<< "$feed" | abs POST "/items/$item/cover" --data @- >/dev/null || true
+          fi
+          # Through stdin: a whole feed is past the 128 KB a single argument may hold.
+          missing=$(printf '%s\n%s' "$current" "$feed" | jq -cs \
+            '[.[0].media.episodes[].enclosure.url] as $had | .[1].episodes | sort_by(-.publishedAt)
+              | .[:${builtins.toJSON backlog}] | map(select(.enclosure.url as $url | $had | index($url) | not))')
+          [ "$missing" = "[]" ] || abs POST "/podcasts/$item/download-episodes" --data @- <<< "$missing" >/dev/null
         done
 
         # Shelfmark's API key acts as an admin even before any user exists; the first user is made an admin.
