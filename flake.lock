@@ -68,6 +68,26 @@
         "type": "github"
       }
     },
+    "claudebrowser": {
+      "inputs": {
+        "nixpkgs": [
+          "nixpkgs"
+        ]
+      },
+      "locked": {
+        "lastModified": 1797729296,
+        "narHash": "sha256-S/4tjuqbNIrAnJ9WQwqzSHEbi8DbvyBdwz0HUFLIlEs=",
+        "owner": "shaunakpandit",
+        "repo": "claudebrowser",
+        "rev": "1e7d845eb1dfac00340f28e45dc88678a1e8cca9",
+        "type": "github"
+      },
+      "original": {
+        "owner": "shaunakpandit",
+        "repo": "claudebrowser",
+        "type": "github"
+      }
+    },
     "firefox-addons": {
       "inputs": {
         "nixpkgs": [
@@ -778,6 +798,7 @@
     },
     "root": {
       "inputs": {
+        "claudebrowser": "claudebrowser",
         "firefox-addons": "firefox-addons",
         "helium": "helium",
         "home-manager": "home-manager",
