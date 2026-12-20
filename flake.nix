@@ -33,6 +33,10 @@
       inputs.nixpkgs.follows = "nixpkgs";
     };
     helium.url = "gitlab:ntgn/helium-flake";
+    claudebrowser = {
+      url = "github:shaunakpandit/claudebrowser";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
     nix-citizen.url = "github:LovingMelody/nix-citizen";
     nix-cachyos-kernel.url = "github:xddxdd/nix-cachyos-kernel/release";
     nixarr = {

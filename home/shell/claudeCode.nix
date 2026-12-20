@@ -1,7 +1,8 @@
 # Claude Code on the user's own machines: plan mode, an allow list, and the sandbox. Shared pieces are in claudeCodeHost.nix.
 { config, lib, ... }:
 let
-  # Keys and tokens Claude never needs to read (sops age key, decrypted secrets, API keys).
+  # Keys and tokens Claude never needs to read (sops age key, decrypted secrets, API keys),
+  # browser profiles (cookies, saved logins) and app tokens. lw drives LibreWolf without reading its profile.
   secretDirectories = [
     "~/.ssh"
     "~/.gnupg"
@@ -11,6 +12,16 @@ let
     "~/.config/gh"
     "~/.local/share/keyrings"
     "/run/secrets"
+    "~/.librewolf"
+    "~/.config/librewolf"
+    "~/.mozilla"
+    "~/.config/net.imput.helium"
+    "~/.config/epiphany"
+    "~/.config/anthropic"
+    "~/.config/vesktop"
+    "~/.config/evolution"
+    "~/.config/goa-1.0"
+    "~/.config/kdeconnect"
   ];
 in
 {

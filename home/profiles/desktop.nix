@@ -5,6 +5,7 @@
     ../mango
     ../ghostty.nix
     ../librewolf.nix
+    ../claudebrowser.nix
     ../mangobar.nix
     ../themeToggle.nix
     ../fuzzel.nix
