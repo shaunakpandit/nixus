@@ -8,6 +8,8 @@
 let
   open = app: "exec-and-forget open -n \"${app}\"";
   workspaces = map toString (lib.range 0 9);
+  # macOS names the Sidecar screen "Sidecar Display (AirPlay)"; "ipad" covers a renamed one.
+  sidecar = "sidecar|ipad";
 in
 {
   programs.aerospace = {
@@ -29,10 +31,14 @@ in
       workspace-to-monitor-force-assignment = {
         "1" = "main";
         "8" = [
+          sidecar
           "built-in"
           "secondary"
         ];
-        "9" = [ "secondary" ];
+        "9" = [
+          sidecar
+          "secondary"
+        ];
         "0" = [ "secondary" ];
       };
 
