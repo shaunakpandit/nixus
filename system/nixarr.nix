@@ -288,7 +288,7 @@ in
 
     plex.serviceConfig = {
       # Plex runs under bwrap --die-with-parent. The module's SIGQUIT reaches both: bwrap dies at once and takes Plex
-      # with it, 0.1 seconds into a shutdown that needs 2, before it closes its databases. So stop Plex, not bwrap.
+      # with it, 0.1 seconds into a shutdown that needs 2, usually with its databases open. So stop Plex, not bwrap.
       # MAINPID is unset when Plex exited by itself.
       ExecStop = pkgs.writeShellScript "plex-stop" ''
         [ -n "$MAINPID" ] || exit 0

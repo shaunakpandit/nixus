@@ -222,7 +222,7 @@ in
         touch $out
       '';
 
-  # Every Plex stop killed it before it closed its databases (system/nixarr.nix). A stand-in that needs a second to
+  # 3 of 4 Plex stops killed it before it closed its databases (system/nixarr.nix). A stand-in that needs a second to
   # shut down, under the same kind of bwrap: the unit's ExecStop must let it finish, its KillSignal must not.
   plex-stops-cleanly =
     let
