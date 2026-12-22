@@ -64,6 +64,10 @@ let
   inherit (lib) mkOption types;
   cfg = config.claudebox;
   inherit (cfg) boxes;
+  # Ahead of the channel, as in home/shell/claudeCodeHost.nix.
+  claude-code =
+    pkgs.callPackage "${inputs.nixpkgs-master}/pkgs/by-name/cl/claude-code/package.nix"
+      { };
   tap = name: "vm-${name}";
   # Host side of the VM's ~/shared, owned by the host user (uid 1000 on both sides).
   shared = name: "/home/${config.var.username}/${name}";
@@ -259,6 +263,7 @@ let
         programs.bash.enable = true;
         # Claude owns ~/.claude here and writes settings.json itself, which blocks a read-only symlink; merge into it instead.
         programs.claude-code.mutableSettings = true;
+        programs.claude-code.package = claude-code;
         # Teaches Claude the agent-browser CLI (ships with the package).
         programs.claude-code.skills.agent-browser = "${pkgs.agent-browser}/skills/agent-browser";
         home.stateVersion = "26.05";

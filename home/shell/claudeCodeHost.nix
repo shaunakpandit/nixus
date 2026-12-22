@@ -4,9 +4,14 @@
   config,
   lib,
   pkgs,
+  inputs,
   ...
 }:
 let
+  # Master's recipe built with this nixpkgs, so only the Claude Code release is newer.
+  claude-code =
+    pkgs.callPackage "${inputs.nixpkgs-master}/pkgs/by-name/cl/claude-code/package.nix"
+      { };
   inherit (config.lib.stylix) colors;
   # The theme's own green and red: black-metal themes keep them in the Neovim plugin's diagnostics,
   # since their base0B and base08 (ANSI green and red) are other accents.
@@ -108,8 +113,8 @@ in
     # Auth is Claude Code's own browser login (`/login`); credentials stay in ~/.claude.
     package = pkgs.symlinkJoin {
       # Versioned name so home-manager detects >= 2.1.157 and drops the legacy --plugin-dir wrapper.
-      name = "claude-code-native-${pkgs.claude-code.version}";
-      paths = [ pkgs.claude-code ];
+      name = "claude-code-native-${claude-code.version}";
+      paths = [ claude-code ];
       nativeBuildInputs = [ pkgs.makeWrapper ];
       # The formatters otherwise only exist on nvim's PATH (extraPackages),
       # so expose them to Claude's shell too, with the linters from checks.nix. Node runs ponytail's hooks.
