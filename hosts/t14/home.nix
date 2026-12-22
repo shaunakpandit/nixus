@@ -10,6 +10,9 @@
     ../../home/vnc.nix
   ];
 
+  # Saves battery over the shared 240.
+  programs.cava.settings.general.framerate = 60;
+
   mytools.gowifi.enable = true;
   mytools.gostartools.enable = true;
 
