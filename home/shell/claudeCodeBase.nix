@@ -51,6 +51,8 @@ in
 
     # /system-audit: journal sweep → root cause → fix with a check that keeps it fixed.
     skills.system-audit = ../../dots/claude/skills/system-audit;
+    # /oss-audit <repo>: read a project, then run it in the sealed VM (packages/audit-vm) before self-hosting it.
+    skills.oss-audit = ../../dots/claude/skills/oss-audit;
 
     settings = {
       effortLevel = lib.mkDefault "high";

@@ -118,6 +118,8 @@
         "wlinhibit-exits"
         "themes"
       ];
+      # Where the oss-audit skill runs an untrusted app; needs /dev/kvm.
+      packages.x86_64-linux.audit-vm = import ./packages/audit-vm { inherit nixpkgs pkgs; };
       formatter.x86_64-linux = pkgs.nixfmt-rs;
       formatter.aarch64-darwin = macPkgs.nixfmt-rs;
       ports = builtins.mapAttrs (
