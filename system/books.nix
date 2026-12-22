@@ -98,8 +98,9 @@ in
     # shelf import can leave far more than the default 20 pending at once.
     REQUESTS_ENABLED = "true";
     MAX_PENDING_REQUESTS_PER_USER = "1000";
-    # The defaults plus PDF: most textbooks and papers exist only as PDFs, and Grimmory reads them.
-    SUPPORTED_FORMATS = "epub,mobi,azw3,fb2,djvu,cbz,cbr,pdf";
+    # PDF because most textbooks and papers exist only as PDFs. No mobi, azw3, fb2 or djvu: the audit below can't
+    # read them, so it rejects every one.
+    SUPPORTED_FORMATS = "epub,cbz,cbr,pdf";
     # LibGen's own search (not Anna's Archive, which is gone), then Prowlarr: Usenet first and torrents last, as
     # torrents sent the most scanned and badly converted copies (the patch above). Mirrors come from sops
     # (LIBGEN_MIRROR_URLS).

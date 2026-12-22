@@ -273,6 +273,12 @@ in
     assert lib.assertMsg (failures == [ ]) "ports.nix publishedPort: ${builtins.toJSON failures}";
     pkgs.emptyFile;
 
+  # The script's own asserts run on every start; with no input it audits nothing and exits 0.
+  ebook-audit = pkgs.runCommandLocal "ebook-audit" { } ''
+    ${lib.getExe (pkgs.callPackage ./packages/ebook-audit.nix { })} < /dev/null
+    touch $out
+  '';
+
   # system/mediaStatus.jq on one response of each shape the apps send: finished, declined and available requests
   # drop out, a Shelfmark request with a live task shows once, and progress and ETA come out as numbers.
   media-status-normalise =

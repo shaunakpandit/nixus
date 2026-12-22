@@ -10,6 +10,7 @@ scanned PDFs, samples, or a different book than the one asked for.
 import collections
 import datetime
 import html
+import io
 import json
 import os
 import re
@@ -18,6 +19,7 @@ import sqlite3
 import subprocess
 import sys
 import zipfile
+import zlib
 
 # Problems that change how the book reads. A missing cover, a book in one big file, or block paragraphs (spaced,
 # not indented, normal in technical books) are livable.
@@ -109,12 +111,17 @@ def margin_em(style, side):
 
 def audit_epub(path):
     try:
-        zip_file = zipfile.ZipFile(path)
-        names = zip_file.namelist()
-        opf_name = next(n for n in names if n.endswith(".opf"))
-        opf = read(zip_file, opf_name)
-    except (zipfile.BadZipFile, StopIteration, KeyError, OSError):
+        with zipfile.ZipFile(path) as zip_file:
+            return audit_contents(zip_file)
+    # Damage can surface at any read, not just on opening. RuntimeError is an encrypted entry.
+    except (zipfile.BadZipFile, zlib.error, EOFError, RuntimeError, StopIteration, KeyError, OSError):
         return ["broken epub"], {}
+
+
+def audit_contents(zip_file):
+    names = zip_file.namelist()
+    opf_name = next(n for n in names if n.endswith(".opf"))
+    opf = read(zip_file, opf_name)
     item = r"<(?:\w+:)?item\b[^>]*?"
     manifest = {m.group(1): m.group(2) for m in re.finditer(item + r'id="([^"]+)"[^>]*?href="([^"]+)"', opf)}
     manifest |= {m.group(2): m.group(1) for m in re.finditer(item + r'href="([^"]+)"[^>]*?id="([^"]+)"', opf)}
@@ -307,6 +314,16 @@ def main(arguments):
     return 1 if failed else 0
 
 
+def damaged_epub():
+    """An EPUB whose chapter no longer matches its checksum."""
+    epub = io.BytesIO()
+    with zipfile.ZipFile(epub, "w") as zip_file:
+        zip_file.writestr("content.opf", '<item id="a" href="a.xhtml"/><itemref idref="a"/>')
+        zip_file.writestr("a.xhtml", "<p>chapter</p>")
+    return io.BytesIO(epub.getvalue().replace(b"chapter", b"chaptex"))
+
+
+assert audit_epub(damaged_epub()) == (["broken epub"], {})
 assert phrase("Zoe's Tale") == " zoes tale "
 assert requested_book({"title": "Hyperion 1 Hyperion 0575099968; 9780575099968 b f 2816532", "author": "Dan Simmons"})[0] == "Hyperion 1 Hyperion"
 assert is_other_book({"title": "Time's Eye", "creator": "Arthur C. Clarke"}, "Time", "Stephen Baxter")
