@@ -5,6 +5,7 @@
     ./dev.nix
     ./aliases.nix
     ./claude.nix
+    ./theaShare.nix
     ./workspace.nix
   ];
 

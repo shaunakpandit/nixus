@@ -640,6 +640,51 @@ in
       touch $out
     '';
 
+  # packages/thea-share.nix moves the only copy of a skill, so run it on fake checkouts (thea2 missing): a new skill
+  # is shared, a differing copy survives, settings are kept, and a second run changes nothing.
+  thea-share =
+    let
+      thea-share = pkgs.callPackage ./packages/thea-share.nix {
+        plugins.example = pkgs.writeTextDir "hooks/start.sh" "echo started";
+      };
+    in
+    pkgs.runCommandLocal "thea-share"
+      {
+        nativeBuildInputs = [
+          thea-share
+          pkgs.jq
+        ];
+      }
+      ''
+        export HOME=$TMPDIR/home CLAUDE_CONFIG_DIR=$TMPDIR/claude
+        github=$HOME/GitHub
+        mkdir -p "$github"/Thea/.claude/skills/local-both "$github"/ClaudeThea/Thea2/.claude/skills/local-{both,new} "$CLAUDE_CONFIG_DIR"
+        echo first > "$github/Thea/.claude/skills/local-both/SKILL.md"
+        echo second > "$github/ClaudeThea/Thea2/.claude/skills/local-both/SKILL.md"
+        echo new > "$github/ClaudeThea/Thea2/.claude/skills/local-new/SKILL.md"
+        echo '{"model":"opus","permissions":{"additionalDirectories":["/other"]}}' > "$CLAUDE_CONFIG_DIR/settings.json"
+
+        contains() { [ "$(cat "$1")" = "$2" ] || { echo "thea-share: $1 should contain '$2'" >&2; exit 1; }; }
+        snapshot() { (cd "$TMPDIR" && find home claude -type l -exec readlink -f {} + -o -type f -exec cksum {} + | sort); }
+        share() { thea-share && bash "$github/Personal/container-setup.sh"; }
+
+        share
+        contains "$github/Thea/.claude/skills/local-new/SKILL.md" new
+        contains "$github/ClaudeThea/Thea2/.claude/skills/local-new/SKILL.md" new
+        contains "$github/Personal/skills/local-both/SKILL.md" first
+        contains "$github/ClaudeThea/Thea2/.claude/skills/local-both/SKILL.md" second
+        contains "$CLAUDE_CONFIG_DIR/skills/example/hooks/start.sh" "echo started"
+        echo report > "$github/ClaudeThea/Thea2/scratch/shared/experiments/report.md"
+        contains "$github/Thea/scratch/shared/experiments/report.md" report
+        contains <(jq -c '[.model, (.permissions.additionalDirectories | length)]' "$CLAUDE_CONFIG_DIR/settings.json") '["opus",2]'
+        [ ! -e "$github/ClaudeThea/Thea" ]
+
+        snapshot > before
+        share
+        snapshot | diff before - || { echo "thea-share: a second run changed something" >&2; exit 1; }
+        touch $out
+      '';
+
   # Hosts evaluate only the theme they select, so render every theme on t14. Interpolating every
   # catalog wallpaper fetches it, which catches a wrong hash before a theme uses it.
   # Rex skips a bad call in init.lua (or the whole file on a Lua syntax error) with only a warning in
