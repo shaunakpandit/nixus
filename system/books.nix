@@ -115,6 +115,9 @@ in
     CUSTOM_SCRIPT_JSON_PAYLOAD = "true";
     EBOOK_AUDIT_DIR = auditDir;
     AUTO_DOWNLOAD_FAILURE_RETRY_MINUTES = "10";
+    # gunicorn waits 30 seconds for open connections (any browser tab holds one), past the 10 seconds systemd allows
+    # (system/boot.nix), so every restart ended in SIGKILL.
+    GUNICORN_CMD_ARGS = "--graceful-timeout 5";
   };
 
   # In secrets/rama.yaml: the hc_pat_... token from hardcover.app/account/api, and comma-separated LibGen

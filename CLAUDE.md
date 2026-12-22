@@ -27,6 +27,7 @@ Prefer enforcement over prose: when a mistake happens twice, turn it into a chec
 | rclone password fields (Proton Drive's password, OTP seed) are written with `--obscure`, not through `programs.rclone` secrets | assertion in `home/protondrive.nix`, `checks.protondrive-obscured-secrets` |
 | A host-network container opens its ports in its own file | assertion in `system/virtualisation.nix` |
 | Every published container port is open on its host (containers reach each other through it) | derived in `system/virtualisation.nix` with the parser in `ports.nix`; `checks.published-ports-open`, `checks.port-parser` |
+| rama's Plex and Shelfmark shut down cleanly inside systemd's stop limit | `checks.plex-stops-cleanly`, `checks.shelfmark-stops` |
 | Host values (`config.var.*`) exist and have the right type | option types in `var.nix` |
 | Every theme has exactly one dark/light partner in `themes/pairs.nix` | assertion in `home/themeToggle.nix` |
 | Rex's `init.lua` (`home/rex.nix`) loads without Lua or binding errors | `checks.rex-config` (`rex config check`) |

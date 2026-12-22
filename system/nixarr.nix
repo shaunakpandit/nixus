@@ -286,6 +286,19 @@ in
     # owner) from hardlinking an import, so they copy it and every seeding torrent is stored twice.
     qbittorrent.serviceConfig.UMask = "0002";
 
+    plex.serviceConfig = {
+      # Plex runs under bwrap --die-with-parent. The module's SIGQUIT reaches both: bwrap dies at once and takes Plex
+      # with it, 0.1 seconds into a shutdown that needs 2, before it closes its databases. So stop Plex, not bwrap.
+      # MAINPID is unset when Plex exited by itself.
+      ExecStop = pkgs.writeShellScript "plex-stop" ''
+        [ -n "$MAINPID" ] || exit 0
+        ${lib.getExe' pkgs.procps "pkill"} -TERM --parent "$MAINPID"
+        ${lib.getExe' pkgs.coreutils "tail"} --pid="$MAINPID" -f /dev/null
+      '';
+      # Debug lines were up to 75% of the journal. Plex keeps them in its own Logs directory.
+      LogLevelMax = "info";
+    };
+
     # Indexer API keys, one-time per indexer: sudo install -m 600 /dev/stdin /data/.secret/nzbgeek.api-key <<< '<key>'
     prowlarr-sync-config.serviceConfig.LoadCredential = map (
       name: "${name}:/data/.secret/${name}.api-key"

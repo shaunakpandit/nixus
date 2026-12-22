@@ -177,6 +177,87 @@ in
         touch $out
       '';
 
+  # Shelfmark was SIGKILLed on all 11 restarts in its first week: an open connection held gunicorn past systemd's
+  # stop limit. With rama's settings it must stop in time, and without them it must still hang, so the
+  # test can't pass vacuously and says when the setting is obsolete.
+  shelfmark-stops =
+    let
+      inherit (hosts.rama.config) nixarr services systemd;
+      limit = systemd.settings.Manager.DefaultTimeoutStopSec;
+    in
+    pkgs.runCommand "shelfmark-stops"
+      {
+        nativeBuildInputs = [
+          pkgs.curl
+          pkgs.procps
+          pkgs.python3
+        ];
+      }
+      ''
+        # Holds a connection open like a browser tab, stops Shelfmark, and sets $result to "stopped" or "hung".
+        run() { # <port> <gunicorn arguments>
+          mkdir -p $TMPDIR/$1/{config,ingest,tmp}
+          CONFIG_DIR=$TMPDIR/$1/config INGEST_DIR=$TMPDIR/$1/ingest TMP_DIR=$TMPDIR/$1/tmp ENABLE_LOGGING= \
+            GUNICORN_CMD_ARGS="--no-control-socket $2" ${lib.getExe nixarr.shelfmark.package} -b 127.0.0.1:$1 &
+          server=$!
+          curl -fsS --retry 60 --retry-delay 1 --retry-all-errors -o /dev/null http://127.0.0.1:$1/api/health
+          python3 -c "
+        import http.client, time
+        connection = http.client.HTTPConnection('127.0.0.1', $1)
+        connection.request('GET', '/api/health')
+        connection.getresponse().read()
+        time.sleep(60)" &
+          tab=$!
+          sleep 2
+          kill -TERM $server
+          if timeout ${limit} tail --pid=$server -f /dev/null; then result=stopped; else result=hung; fi
+          pkill -KILL -P $server || true
+          kill -KILL $server $tab 2>/dev/null || true
+        }
+
+        run 8084 "${services.shelfmark.environment.GUNICORN_CMD_ARGS}"
+        [ $result = stopped ] || { echo "Shelfmark outlives the ${limit} stop limit: lower --graceful-timeout in system/books.nix" >&2; exit 1; }
+        run 8085 ""
+        [ $result = hung ] || { echo "Shelfmark now stops on its own: drop GUNICORN_CMD_ARGS from system/books.nix" >&2; exit 1; }
+        touch $out
+      '';
+
+  # Every Plex stop killed it before it closed its databases (system/nixarr.nix). A stand-in that needs a second to
+  # shut down, under the same kind of bwrap: the unit's ExecStop must let it finish, its KillSignal must not.
+  plex-stops-cleanly =
+    let
+      inherit (hosts.rama.config.systemd.services.plex) serviceConfig;
+    in
+    pkgs.runCommand "plex-stops-cleanly"
+      {
+        nativeBuildInputs = [
+          pkgs.bubblewrap
+          pkgs.procps
+        ];
+      }
+      ''
+        cd $TMPDIR
+        # bash starts background jobs with SIGQUIT ignored; systemd doesn't.
+        start() {
+          rm -f ready clean
+          env --default-signal=QUIT bwrap --dev-bind / / --die-with-parent \
+            bash -c 'trap "sleep 1; touch clean; exit" TERM QUIT; touch ready; while :; do sleep 0.1; done' &
+          main=$!
+          for _ in $(seq 100); do [ -e ready ] && return; sleep 0.1; done
+          echo "bwrap didn't start" >&2
+          exit 1
+        }
+
+        start
+        MAINPID=$main ${serviceConfig.ExecStop}
+        [ -e clean ] || { echo "Plex's ExecStop in system/nixarr.nix no longer waits for a clean shutdown" >&2; exit 1; }
+        start
+        kill -s ${serviceConfig.KillSignal} $main $(pgrep -P $main)
+        sleep 3
+        [ ! -e clean ] || { echo "Plex's KillSignal now stops it cleanly: drop ExecStop from system/nixarr.nix" >&2; exit 1; }
+        touch $out
+      '';
+
   # The glance outage: containers reach each other through the host's address, and that traffic
   # goes through the NixOS firewall even though LAN traffic to the same ports doesn't. On every host,
   # each published container port must be open.

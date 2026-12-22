@@ -223,16 +223,31 @@ in
           };
       rules = [ (builtins.toJSON rules) ];
 
-      exporters = {
-        # nixarr has no SABnzbd exporter. Every exportarr defaults to 9708 (Radarr's).
-        exportarr-sabnzbd = {
-          enable = true;
-          port = 9712;
-          url = "http://127.0.0.1:${toString config.nixarr.sabnzbd.guiPort}";
-          apiKeyFile = "${secrets}/sabnzbd.api-key";
-        };
-        node.extraFlags = [ "--collector.textfile.directory=${statusDir}" ];
-      };
+      exporters = lib.mkMerge [
+        {
+          # nixarr has no SABnzbd exporter. Every exportarr defaults to 9708 (Radarr's).
+          exportarr-sabnzbd = {
+            enable = true;
+            port = 9712;
+            url = "http://127.0.0.1:${toString config.nixarr.sabnzbd.guiPort}";
+            apiKeyFile = "${secrets}/sabnzbd.api-key";
+          };
+          node.extraFlags = [ "--collector.textfile.directory=${statusDir}" ];
+        }
+        # At info, each logs every request of every scrape: 45,000 journal lines a day.
+        (lib.genAttrs
+          (map (app: "exportarr-${app}") [
+            "sonarr"
+            "radarr"
+            "lidarr"
+            "prowlarr"
+            "sabnzbd"
+          ])
+          (_: {
+            environment.LOG_LEVEL = "warn";
+          })
+        )
+      ];
     };
 
     nginx = {
