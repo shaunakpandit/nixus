@@ -1,0 +1,7 @@
+services:
+  planted:
+    image: docker.io/curlimages/curl:8.17.0
+    user: "0"
+    entrypoint: ["sh", "/planted.sh"]
+    environment: { CURL_CA_BUNDLE: /audit-ca.pem }
+    volumes: ["./planted.sh:/planted.sh:ro"]
