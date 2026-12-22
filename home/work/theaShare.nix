@@ -1,5 +1,5 @@
 # The three Thea checkouts (aliases thea, thea2, thea3) and their Claude containers share ~/GitHub/Personal: local skills,
-# finished scratch output, and the Claude plugins declared in nixus. `rb` runs thea-share; run it by hand after writing a
+# finished scratch output, a CLAUDE.local.md, and the Claude plugins declared in nixus. `rb` runs thea-share; run it by hand after writing a
 # new local-* skill to share it. The skills themselves stay out of this repo, which is public.
 # Once per machine, in any container: bash /workspace/Personal/container-setup.sh
 {
@@ -11,6 +11,7 @@
 let
   thea-share = pkgs.callPackage ../../packages/thea-share.nix {
     inherit (config.programs.claude-code) plugins;
+    gitUser = { inherit (config.programs.git.settings.user) name email; };
   };
 in
 {

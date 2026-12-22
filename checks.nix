@@ -646,12 +646,17 @@ in
     let
       thea-share = pkgs.callPackage ./packages/thea-share.nix {
         plugins.example = pkgs.writeTextDir "hooks/start.sh" "echo started";
+        gitUser = {
+          name = "Example";
+          email = "example@example.com";
+        };
       };
     in
     pkgs.runCommandLocal "thea-share"
       {
         nativeBuildInputs = [
           thea-share
+          pkgs.git
           pkgs.jq
         ];
       }
@@ -659,6 +664,8 @@ in
         export HOME=$TMPDIR/home CLAUDE_CONFIG_DIR=$TMPDIR/claude
         github=$HOME/GitHub
         mkdir -p "$github"/Thea/.claude/skills/local-both "$github"/ClaudeThea/Thea2/.claude/skills/local-{both,new} "$CLAUDE_CONFIG_DIR"
+        git init -q "$github/Thea"
+        echo mine > "$github/ClaudeThea/Thea2/CLAUDE.local.md"
         echo first > "$github/Thea/.claude/skills/local-both/SKILL.md"
         echo second > "$github/ClaudeThea/Thea2/.claude/skills/local-both/SKILL.md"
         echo new > "$github/ClaudeThea/Thea2/.claude/skills/local-new/SKILL.md"
@@ -678,6 +685,10 @@ in
         contains "$github/Thea/scratch/shared/experiments/report.md" report
         contains <(jq -c '[.model, (.permissions.additionalDirectories | length)]' "$CLAUDE_CONFIG_DIR/settings.json") '["opus",2]'
         [ ! -e "$github/ClaudeThea/Thea" ]
+        grep -q "may create branches, commit" "$github/Thea/CLAUDE.local.md"
+        contains "$github/ClaudeThea/Thea2/CLAUDE.local.md" mine
+        git -C "$github/Thea" check-ignore -q CLAUDE.local.md
+        contains <(GIT_CONFIG_GLOBAL=$(jq -r .env.GIT_CONFIG_GLOBAL "$CLAUDE_CONFIG_DIR/settings.json") git config --get user.email) example@example.com
 
         snapshot > before
         share
