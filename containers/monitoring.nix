@@ -76,6 +76,30 @@ let
       conditions = ok;
     });
 
+  dnsChecks = prefix: host: [
+    {
+      name = "${prefix}Pi-hole web";
+      group = "dns";
+      url = "http://${host}:${toString piholePort}/admin/";
+      conditions = ok;
+    }
+    {
+      name = "${prefix}Pi-hole DNS";
+      group = "dns";
+      url = host;
+      dns = dnsCheck;
+      conditions = [ "[DNS_RCODE] == NOERROR" ];
+    }
+    {
+      # Requires unbound to listen on the LAN, not just 127.0.0.1.
+      name = "${prefix}Unbound";
+      group = "dns";
+      url = "${host}:5335";
+      dns = dnsCheck;
+      conditions = [ "[DNS_RCODE] == NOERROR" ];
+    }
+  ];
+
   gatusConfig = yaml.generate "gatus.yaml" {
     storage = {
       type = "sqlite";
@@ -84,33 +108,14 @@ let
     endpoints =
       httpChecks "thoth" thothServices
       ++ httpChecks "media" mediaServices
+      ++ dnsChecks "" pihole
+      ++ dnsChecks "rama " rama
       ++ [
         {
           name = "SSH";
           group = "thoth";
           url = "tcp://${thoth}:22";
           conditions = connected;
-        }
-        {
-          name = "Pi-hole web";
-          group = "dns";
-          url = "${piholeWeb}/admin/";
-          conditions = ok;
-        }
-        {
-          name = "Pi-hole DNS";
-          group = "dns";
-          url = pihole;
-          dns = dnsCheck;
-          conditions = [ "[DNS_RCODE] == NOERROR" ];
-        }
-        {
-          # Requires unbound to listen on the LAN, not just 127.0.0.1.
-          name = "Unbound";
-          group = "dns";
-          url = "${pihole}:5335";
-          dns = dnsCheck;
-          conditions = [ "[DNS_RCODE] == NOERROR" ];
         }
         {
           name = "Traefik";

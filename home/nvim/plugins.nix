@@ -252,10 +252,7 @@ in
           typescript = [ "dprint" ];
           typescriptreact = [ "dprint" ];
           php = [ ];
-          nix = [
-            "nixfmt"
-            "nixpkgs-fmt"
-          ];
+          nix = [ "nixfmt" ];
           python = [ "ruff_format" ];
         };
       };

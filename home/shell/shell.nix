@@ -81,7 +81,8 @@ in
     '';
     shellAliases = {
       rb = "${config.var.rebuildCommand}";
-      nc = "sudo nix profile wipe-history --older-than 7d --profile /nix/var/nix/profiles/system ; sudo nix-collect-garbage --delete-old ; nix-collect-garbage --delete-old";
+      # Keeps the last 2 system generations. No sudo on the second half: as root, --delete-old would delete those too.
+      nc = "sudo nix-env --profile /nix/var/nix/profiles/system --delete-generations +2 && nix-collect-garbage --delete-old";
       sc = "sudo nix-store --verify --check-contents --repair";
       nixos = "cd ~/dev/nixus";
       vi = "nvim";
@@ -93,10 +94,10 @@ in
       ms = "mango";
       faf = "fastfetch";
       ff = "ls -R | fuzzel -d | xargs -r nvim";
-      fc = "cliphist list | fuzzel -d | cliphist decode | wl-copy";
-      fg = "fuzzel -d --lines=0 --prompt=\"google: \" | xargs -I {} xdg-open \"https://google.com/search?q={}\"";
-      fh = "fuzzel -d --lines=0 --prompt=\"nix-options: \" | xargs -I {} xdg-open \"https://home-manager-options.extranix.com/?query={}&release=master\"";
-      fo = "fuzzel -d --lines=0 --prompt=\"homemanager-options: \" | xargs -I {} xdg-open \"https://search.nixos.org/options?channel=unstable&query={}\"";
+      fcl = "cliphist list | fuzzel -d | cliphist decode | wl-copy";
+      fgo = "fuzzel -d --lines=0 --prompt=\"google: \" | xargs -I {} xdg-open \"https://google.com/search?q={}\"";
+      fh = "fuzzel -d --lines=0 --prompt=\"homemanager-options: \" | xargs -I {} xdg-open \"https://home-manager-options.extranix.com/?query={}&release=master\"";
+      fo = "fuzzel -d --lines=0 --prompt=\"nix-options: \" | xargs -I {} xdg-open \"https://search.nixos.org/options?channel=unstable&query={}\"";
       gl = "git pull";
       gcam = "git commit -a -m";
       gco = "git checkout";
@@ -108,9 +109,6 @@ in
       rama = "ssh icarus@${config.var.homelab.rama}";
       vnc = "ssh -L 5900:localhost:5900 claudebox";
       vnct = "ssh -L 5900:localhost:5900 claudeboxtail";
-      cplex = "rsync -avh --progress singapl@${config.var.homelab.thoth}:/mnt/library/music/ ~/Music";
-      cdone = "cp -r ~/Music/NewDownloads/ ~/Music/";
-      tplex = "rsync -avh --progress ~/Music/NewDownloads singapl@${config.var.homelab.thoth}:/mnt/library/music/ ";
       mzip = "for f in *.zip; do unzip \"$f\" -d ~/Music/NewDownloads; done";
     };
   };

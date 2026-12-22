@@ -66,12 +66,10 @@
           "bashls"
           "gopls"
           "lua_ls"
-          "texlab"
           "vtsls"
           "intelephense"
           "rust_analyzer"
           "helm_ls"
-          "roslyn_ls"
           "cssls"
           "nil_ls"
           "superhtml"
@@ -143,7 +141,6 @@
         # Nix
         nil
         nixfmt-rs
-        nixpkgs-fmt
 
         # python
         basedpyright

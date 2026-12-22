@@ -13,6 +13,13 @@ let
   library = "/data/media/library";
   secret = name: config.sops.secrets."grimmory_${name}".path;
 
+  # MariaDB creates these only when its data directory is empty.
+  database = {
+    name = "booklore";
+    user = "booklore";
+    password = "password123";
+  };
+
   # Every metadata field comes from Hardcover first, then the next provider that has it. Covers come from Amazon,
   # whose scans are the sharpest. Provider IDs and ratings come from their own provider, so they aren't listed.
   metadataFields = [
@@ -151,9 +158,9 @@ in
   virtualisation.oci-containers.containers."grimmory" = {
     image = "grimmory/grimmory:latest";
     environment = {
-      "DATABASE_URL" = "jdbc:mariadb://mariadb:3306/booklore";
-      "DATABASE_USERNAME" = "booklore";
-      "DATABASE_PASSWORD" = "password123";
+      "DATABASE_URL" = "jdbc:mariadb://mariadb:3306/${database.name}";
+      "DATABASE_USERNAME" = database.user;
+      "DATABASE_PASSWORD" = database.password;
       "GROUP_ID" = toString config.users.groups.media.gid;
       "SERVER_PORT" = "6060";
       "TZ" = "Etc/UTC";
@@ -199,10 +206,10 @@ in
   virtualisation.oci-containers.containers."grimmory-mariadb" = {
     image = "lscr.io/linuxserver/mariadb:11.4.5";
     environment = {
-      "MYSQL_DATABASE" = "grimmory";
-      "MYSQL_PASSWORD" = "mariagrim123";
+      "MYSQL_DATABASE" = database.name;
+      "MYSQL_PASSWORD" = database.password;
       "MYSQL_ROOT_PASSWORD" = "mariagrim123";
-      "MYSQL_USER" = "grimmory";
+      "MYSQL_USER" = database.user;
       "PGID" = "1000";
       "PUID" = "1000";
       "TZ" = "Etc/UTC";

@@ -100,7 +100,7 @@ in
       bars = 0;
       bar_width = 1;
       bar_spacing = 0;
-      framerate = 240;
+      framerate = lib.mkDefault 240;
     };
   };
 }
