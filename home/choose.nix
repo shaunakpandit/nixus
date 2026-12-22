@@ -1,6 +1,6 @@
 # choose, a native fuzzy picker, as the macOS counterpart of fuzzel: an app launcher on cmd-space
-# (casks included, since Homebrew puts them in /Applications), on cmd-enter a menu of the other
-# pickers (System Settings panes, Thea's PRs and issues), and on alt-shift-w/e/r the web searches.
+# (casks included, since Homebrew puts them in /Applications), on cmd-shift-enter a menu of the
+# other pickers (System Settings panes, Thea's PRs and issues), and on alt-shift-w/e/r the web searches.
 {
   config,
   lib,
@@ -169,7 +169,7 @@ in
 
   programs.aerospace.settings.mode.main.binding = {
     cmd-space = "exec-and-forget ${lib.getExe launch}";
-    cmd-enter = "exec-and-forget ${lib.getExe pick}";
+    cmd-shift-enter = "exec-and-forget ${lib.getExe pick}";
     alt-shift-w = "exec-and-forget ${searches.google}";
     alt-shift-e = "exec-and-forget ${searches.nix-options}";
     alt-shift-r = "exec-and-forget ${searches.homemanager-options}";
