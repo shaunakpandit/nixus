@@ -1,4 +1,4 @@
-# Claude Code extras for work: all of gh, agent-browser, ffmpeg.
+# Claude Code extras for work: all of gh, agent-browser, ffmpeg, rex.
 { lib, pkgs, ... }:
 {
   home.packages = [
@@ -14,6 +14,10 @@
       ## Browser
 
       - `agent-browser` runs outside the sandbox (Chrome can't start inside it) only when the command is exactly one bare call, e.g. `agent-browser --session <name> open <url>`. Run it alone: no `export …;`, `cd … &&`, pipes, `;`, or `&&`, or it stays sandboxed and fails. Use a named `--session` on every call.
+
+      ## Rex
+
+      - `rex` also runs outside the sandbox (which blocks its server's socket) only as exactly one bare call. Run it alone, as above, or it can't connect.
     '';
     settings = {
       # nixpkgs' Chrome instead of agent-browser downloading its own; no Chrome is installed on thea.
@@ -24,6 +28,8 @@
           "Bash(agent-browser:*)"
           "Bash(ffmpeg:*)"
           "Bash(ffprobe:*)"
+          # Commands it runs in a pane (`rex run`, `rex send`) skip both the sandbox and the deny rules.
+          "Bash(rex:*)"
         ];
         # Token access, credentials, code execution, and irreversible repo changes.
         deny = [
@@ -54,6 +60,8 @@
         "gh *"
         # Chrome can't start inside the macOS sandbox (it can't nest its own, and Mach ports are blocked).
         "agent-browser *"
+        # The sandbox blocks the Rex server's socket.
+        "rex *"
       ];
     };
   };

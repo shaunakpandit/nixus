@@ -248,6 +248,7 @@ let
       users.claude = {
         imports = [
           ../home/shell/claudeCodeBase.nix
+          ../home/shell/claudeRex.nix
           ../home/shell/tmux.nix
           ../home/shell/tuicr.nix
           ../home/nvim

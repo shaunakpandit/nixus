@@ -5,6 +5,7 @@
     ../../home/work
     ../../home/zed.nix
     ../../home/rex.nix
+    ../../home/shell/claudeRex.nix
     ../../home/personalTailnet.nix
   ];
 
