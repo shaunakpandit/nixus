@@ -19,7 +19,6 @@ in
     ../../system/profiles/server.nix
     ../../system/nvidiaLegacy.nix
     ../../system/rex.nix
-    ../../system/learnharness.nix
     ../../system/zfs.nix
     ../../system/nixarr.nix
     ../../system/slskd.nix
@@ -30,6 +29,7 @@ in
     ../../containers/pihole.nix
     ../../containers/glance-remote.nix
     ../../containers/grimmory.nix
+    ../../containers/learnharness.nix
   ];
 
   # Read every service's logs (nixarr, samba, zfs) without sudo.
