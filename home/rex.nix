@@ -276,6 +276,13 @@ in
     '';
   };
 
+  # Rex's docs, changelog and Discord discussions, for Claude. Sign in with Discord through /mcp.
+  # Not named rex, so Claude doesn't take it for the CLI.
+  programs.claude-code.mcpServers.superlogical = {
+    type = "http";
+    url = "https://www.superlogical.com/rex/community-mcp";
+  };
+
   # A running server rereads init.lua only when told to.
   xdg.configFile."rex/init.lua".onChange =
     "${lib.getExe config.programs.rex.package} config reload > /dev/null 2>&1 || true";
