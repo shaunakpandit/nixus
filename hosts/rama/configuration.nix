@@ -19,6 +19,7 @@ in
     ../../system/profiles/server.nix
     ../../system/nvidiaLegacy.nix
     ../../system/rex.nix
+    ../../system/learnharness.nix
     ../../system/zfs.nix
     ../../system/nixarr.nix
     ../../system/slskd.nix
