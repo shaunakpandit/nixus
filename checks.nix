@@ -719,6 +719,25 @@ in
         pkgs.writeText "init.lua" thea.xdg.configFile."rex/init.lua".text
       }";
 
+  # Activation runs this hook before it starts rex.service. A server the hook started would hold the socket, and
+  # rex.service could not start: claudebox was unreachable over the tailnet after each rebuild that changed its home.
+  rex-reload-hook =
+    let
+      home =
+        if pkgs.stdenv.hostPlatform.isDarwin then
+          macs.thea.config.home-manager.users.shaunakpandit
+        else
+          hosts.thoth.config.home-manager.users.hugh;
+    in
+    check "rex-reload-hook" [ home.programs.rex.package ] ''
+      export HOME=$TMPDIR XDG_RUNTIME_DIR=$TMPDIR
+      ${home.xdg.configFile."rex/init.lua".onChange}
+      if rex --autostart=false server status; then
+        echo "home/rex.nix: the init.lua onChange hook started a Rex server; pass --autostart=false" >&2
+        exit 1
+      fi
+    '';
+
   themes =
     let
       render =
