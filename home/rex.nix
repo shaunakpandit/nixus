@@ -1,6 +1,7 @@
 # Rex (superlogical.com/rex): the rex CLI, terminfo, ssh guard, and the tmux + Ghostty setup redone in
 # Rex: home/shell/tmux.nix's keys and popups, and on the Mac, stylix's colors and font as Ghostty shows them.
-# The Mac app reads this init.lua for its keys; iOS runs keys on the server that owns the session, so servers get it too.
+# The Mac app reads this init.lua for its keys. Rex for iOS (as of 1.0.4) runs its actions from the command palette,
+# on the server that owns the session, but ignores its key bindings: use tmux there for the same keys.
 # Servers also run system/rex.nix.
 {
   inputs,
