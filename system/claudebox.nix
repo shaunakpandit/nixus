@@ -261,6 +261,8 @@ let
         };
         # Lets home.shellAliases (tm, tmm, tmn) reach the login shell.
         programs.bash.enable = true;
+        # The lazygit popup in Rex and tmux (C-a g) runs it from PATH.
+        programs.lazygit.enable = true;
         # Claude owns ~/.claude here and writes settings.json itself, which blocks a read-only symlink; merge into it instead.
         programs.claude-code.mutableSettings = true;
         programs.claude-code.package = claude-code;
