@@ -174,7 +174,7 @@ in
       pkgs.jq
       tailscale
     ];
-    # The API refuses host names it isn't told about, and the tailnet's name isn't in this repo.
+    # The API refuses host names it isn't told about; asking Tailscale keeps this right if the tailnet is renamed.
     preStart = ''
       name=$(tailscale status --json | jq -er '.Self.DNSName | rtrimstr(".") | select(. != "")')
       echo "LH_ALLOWED_HOSTS=$name" > /run/learnharness/env
