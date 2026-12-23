@@ -424,6 +424,11 @@ let
                         title = "Proton Drive";
                         url = "https://drive.proton.me";
                       }
+                      {
+                        # Not in linkedServices: glance checks those, and thoth can't resolve tailnet names.
+                        title = "LearnHarness";
+                        url = "https://rama.tail33a475.ts.net";
+                      }
                     ];
                   }
                 ];
