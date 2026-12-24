@@ -719,6 +719,51 @@ in
         pkgs.writeText "init.lua" thea.xdg.configFile."rex/init.lua".text
       }";
 
+  # Activation runs a changed file's onChange hook before it starts services, and on claudebox's first boot after a
+  # rebuild nothing runs yet. A hook that starts a server then takes the place of its service, as Rex's did. Runs
+  # every hook of every Linux home with nothing running, and fails if a process is left behind.
+  hooks-start-nothing =
+    let
+      machines =
+        hosts
+        // lib.concatMapAttrs (
+          _: host: lib.mapAttrs (_: vm: vm.config) (host.config.microvm.vms or { })
+        ) hosts;
+      hooks = lib.concatLists (
+        lib.mapAttrsToList (
+          name: machine:
+          lib.concatMap (
+            home:
+            map (file: file // { inherit name; }) (
+              lib.filter (file: file.onChange != "") (lib.attrValues home.home.file)
+            )
+          ) (lib.attrValues machine.config.home-manager.users)
+        ) machines
+      );
+    in
+    pkgs.runCommandLocal "hooks-start-nothing" { nativeBuildInputs = [ pkgs.procps ]; } ''
+      export HOME=$TMPDIR XDG_RUNTIME_DIR=$TMPDIR
+      run() { "$@"; }
+      # Everything in the build sandbox except this shell. Not a pipe or $(...), which would list its own processes.
+      leftovers() {
+        pgrep -a . > "$TMPDIR/processes" || true
+        grep -v "^$$ " "$TMPDIR/processes" > "$TMPDIR/leftovers"
+      }
+      if leftovers; then echo "hooks-start-nothing: needs the build sandbox" >&2; exit 1; fi
+      ${lib.concatMapStrings (hook: ''
+        (
+          ${hook.onChange}
+        ) > /dev/null 2>&1 || true
+        sleep 0.2
+        if leftovers; then
+          echo "${hook.name}: the onChange hook of ${hook.target} left this running; make it act only on what already runs:" >&2
+          cat "$TMPDIR/leftovers" >&2
+          exit 1
+        fi
+      '') hooks}
+      touch $out
+    '';
+
   themes =
     let
       render =

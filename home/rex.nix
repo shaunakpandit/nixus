@@ -283,9 +283,10 @@ in
     url = "https://www.superlogical.com/rex/community-mcp";
   };
 
-  # A running server rereads init.lua only when told to.
+  # A running server rereads init.lua only when told to. Without --autostart=false, this starts a server when
+  # none runs, and that one takes the socket before rex.service, which adds the tailnet listener, can start.
   xdg.configFile."rex/init.lua".onChange =
-    "${lib.getExe config.programs.rex.package} config reload > /dev/null 2>&1 || true";
+    "${lib.getExe config.programs.rex.package} --autostart=false config reload > /dev/null 2>&1 || true";
 
   # Rex for Mac keeps its appearance in its preferences, not init.lua: here from stylix by way of its
   # Ghostty target, so Rex looks like Ghostty and follows var.theme and var.font. Rex reads these
