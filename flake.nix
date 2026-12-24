@@ -116,10 +116,11 @@
     in
     {
       checks.x86_64-linux = checksFor pkgs;
-      # Both build t14's Linux packages (headless sway, every theme's nvf config); t14 runs them.
+      # These build Linux packages (headless sway, every theme's nvf config, the Linux homes' hooks); t14 runs them.
       checks.aarch64-darwin = removeAttrs (checksFor macPkgs) [
         "wlinhibit-exits"
         "themes"
+        "hooks-start-nothing"
       ];
       # Where the oss-audit skill runs an untrusted app; needs /dev/kvm.
       packages.x86_64-linux.audit-vm = import ./packages/audit-vm { inherit nixpkgs pkgs; };
