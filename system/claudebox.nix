@@ -47,6 +47,7 @@
 #   home.img     /home: repos, ~/.claude (login, sessions), ~/.config/gh (token)
 #   nix-rw.img   /nix/.rw-store: store paths built or fetched inside the VM
 #   var-lib.img  /var/lib: tailscale identity and auth key, SSH host key
+#   var-log.img  /var/log: the journal of earlier boots
 # ~/shared lives on thoth (~/<name>, backed by /var/lib/claudebox/<name>) and survives a reset.
 #
 # Reset (on thoth): sudo systemctl stop microvm@<name>, delete the images to wipe, sudo systemctl start microvm@<name>.
@@ -180,6 +181,12 @@ let
           mountPoint = "/var/lib";
           size = 10240;
         }
+        # Keeps the journal, so a problem can still be diagnosed after the restart that cleared it.
+        {
+          image = "var-log.img";
+          mountPoint = "/var/log";
+          size = 2048;
+        }
       ];
       writableStoreOverlay = "/nix/.rw-store";
       shares = [
@@ -260,6 +267,14 @@ let
           # A tagged node has no owner, so Rex's default owner-only rule would admit nobody; the tailnet policy limits callers to members.
           extraArgs = [ "--tailnet-allow-identified" ];
         };
+        # Rex exits if tailscale has no address yet, and a user unit can't be ordered after tailscaled.
+        # Capped, and "-" ignores a timeout: activation waits for this, and logins wait for activation.
+        systemd.user.services.rex.Service.ExecStartPre = "-${lib.getExe pkgs.tailscale} wait --timeout=5s";
+        # Home Manager finds the links to clean up through the previous generation, which a rebuilt VM's store no longer has.
+        home.activation.removeStaleLinks = inputs.home-manager.lib.hm.dag.entryAfter [ "linkGeneration" ] ''
+          run find "$HOME" -xdev -xtype l -lname '/nix/store/*-home-manager-files/*' -delete \
+            || warnEcho "Some stale Home Manager links could not be removed"
+        '';
         # Lets home.shellAliases (tm, tmm, tmn) reach the login shell.
         programs.bash.enable = true;
         # Claude owns ~/.claude here and writes settings.json itself, which blocks a read-only symlink; merge into it instead.
@@ -371,6 +386,11 @@ let
       "nix-command"
       "flakes"
     ];
+    # nix-rw.img survives a restart but Nix's database doesn't, so whatever was built before it is garbage nothing else removes.
+    nix.gc = {
+      automatic = true;
+      dates = "weekly";
+    };
     programs.git = {
       enable = true;
       config = {
