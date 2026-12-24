@@ -16,19 +16,23 @@ let
   yaml = pkgs.formats.yaml { };
   piholeWeb = "http://${pihole}:${toString piholePort}";
 
-  # Shared by gatus (status checks) and glance (dashboard links).
+  # Shared by gatus (status checks) and glance (dashboard links). Icons are glance's: "sh:" is selfh.st/icons, "di:" is
+  # dashboardicons.com, both in full color, unlike "si:".
   thothServices = [
     {
       name = "Open WebUI";
+      icon = "sh:open-webui";
       url = "http://${thoth}:3000";
     }
     {
       name = "Crafty Controller";
+      icon = "sh:crafty-controller";
       url = "https://${thoth}:8443";
       insecure = true; # self-signed cert
     }
     {
       name = "Gatus";
+      icon = "sh:gatus";
       url = "http://${thoth}:8081";
     }
   ];
@@ -36,8 +40,9 @@ let
   # rama's Plex and nixarr stack (system/nixarr.nix). The arr /ping endpoints answer without a login.
   mediaServices =
     let
-      onRama = name: port: check: {
+      onRama = name: icon: port: check: {
         inherit name;
+        icon = "sh:${icon}";
         url = "http://${rama}:${toString port}";
         check = "http://${rama}:${toString port}${check}";
       };
@@ -45,19 +50,20 @@ let
     [
       {
         name = "Plex";
+        icon = "sh:plex";
         url = "http://${rama}:32400/web";
         check = "http://${rama}:32400/identity";
       }
-      (onRama "Seerr" 5055 "/api/v1/status")
-      (onRama "Sonarr" 8989 "/ping")
-      (onRama "Radarr" 7878 "/ping")
-      (onRama "Lidarr" 8686 "/ping")
-      (onRama "Prowlarr" 9696 "/ping")
-      (onRama "Bazarr" 6767 "/")
-      (onRama "qui (qBittorrent)" 5252 "/")
-      (onRama "Audiobookshelf" 9292 "/healthcheck")
-      (onRama "Shelfmark" 8084 "/api/health")
-      (onRama "Grimmory" 6060 "/")
+      (onRama "Seerr" "seerr" 5055 "/api/v1/status")
+      (onRama "Sonarr" "sonarr" 8989 "/ping")
+      (onRama "Radarr" "radarr" 7878 "/ping")
+      (onRama "Lidarr" "lidarr" 8686 "/ping")
+      (onRama "Prowlarr" "prowlarr" 9696 "/ping")
+      (onRama "Bazarr" "bazarr" 6767 "/")
+      (onRama "qui (qBittorrent)" "qui" 5252 "/")
+      (onRama "Audiobookshelf" "audiobookshelf" 9292 "/healthcheck")
+      (onRama "Shelfmark" "shelfmark" 8084 "/api/health")
+      (onRama "Grimmory" "grimmory" 6060 "/")
     ];
 
   dnsCheck = {
@@ -178,17 +184,26 @@ let
   linkedServices = thothServices ++ [
     {
       name = "Pi-hole (rama)";
+      icon = "sh:pi-hole";
       url = "http://${rama}:8089/admin/";
     }
     {
       name = "Pi-hole (pi)";
+      icon = "sh:pi-hole";
       url = "${piholeWeb}/admin/";
     }
     {
       name = "Traefik";
+      icon = "sh:traefik";
       url = "http://${traefik}:8080/dashboard/";
     }
   ];
+
+  # No icon set has LearnHarness, so this is its own.
+  learnharnessIcon = "https://cdn.jsdelivr.net/gh/amosblomqvist/learnharness@v0.9.3/app/icon.svg";
+
+  # By container name; one missing here gets glance's plain Docker icon.
+  containerIcons = lib.mapAttrs (_: icon: { inherit icon; });
 
   monitor = title: services: {
     type = "monitor";
@@ -196,7 +211,7 @@ let
     cache = "1m";
     sites = map (service: {
       title = service.name;
-      inherit (service) url;
+      inherit (service) url icon;
       check-url = service.check or service.url;
       allow-insecure = service.insecure or false;
     }) services;
@@ -400,6 +415,13 @@ let
     theme = glanceTheme config.lib.themes.${config.var.theme} // {
       presets = lib.mapAttrs (_: glanceTheme) config.lib.themes;
     };
+    # Glance fades icons and mutes their color until hovered.
+    document.head = ''
+      <style>
+        :is(.monitor-site-icon, .docker-container-icon, .bookmarks-icon):not(.flat-icon) { filter: none; opacity: 1; }
+        div.bookmarks-icon-container { opacity: 1; }
+      </style>
+    '';
     pages = [
       {
         name = "Home";
@@ -414,19 +436,23 @@ let
                     links = [
                       {
                         title = "GitHub";
+                        icon = "auto-invert sh:github"; # Black, so inverted on dark themes.
                         url = "https://github.com";
                       }
                       {
                         title = "Proton Mail";
+                        icon = "sh:proton-mail";
                         url = "https://mail.proton.me";
                       }
                       {
                         title = "Proton Drive";
+                        icon = "sh:proton-drive";
                         url = "https://drive.proton.me";
                       }
                       {
                         # Not in linkedServices: glance checks those, and thoth can't resolve tailnet names.
                         title = "LearnHarness";
+                        icon = learnharnessIcon;
                         url = "https://rama.tail33a475.ts.net";
                       }
                     ];
@@ -468,12 +494,28 @@ let
               {
                 type = "docker-containers";
                 title = "thoth containers";
+                containers = containerIcons {
+                  crafty = "sh:crafty-controller";
+                  gatus = "sh:gatus";
+                  glance = "sh:glance";
+                  open-webui = "sh:open-webui";
+                };
               }
               {
                 # Served by containers/glance-remote.nix.
                 type = "docker-containers";
                 title = "rama containers";
                 sock-path = "tcp://${rama}:2375";
+                containers = containerIcons {
+                  dispatcharr = "di:dispatcharr";
+                  docker-socket-proxy = "sh:docker";
+                  glance-agent = "sh:glance";
+                  grimmory = "sh:grimmory";
+                  grimmory-mariadb = "sh:mariadb";
+                  learnharness = learnharnessIcon;
+                  pihole = "sh:pi-hole";
+                  unbound = "sh:unbound";
+                };
               }
             ];
           }
