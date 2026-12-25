@@ -1,7 +1,6 @@
 # What nixarr's settings-sync doesn't cover, applied on every boot through the apps' local APIs:
-# logins, root folders, Lidarr's download clients (and Soulseek indexer), Plex connection, track naming and
-# clean-edit release profile, Bazarr, qui, and Seerr's
-# Sonarr/Radarr servers.
+# logins, root folders, the arrs' Plex connections, Lidarr's download clients (and Soulseek indexer), track naming
+# and clean-edit release profile, Bazarr, qui, and Seerr's Sonarr/Radarr servers.
 # Every step checks before it writes, so reruns change nothing.
 #
 # Logins come from a root-only file outside the repo, two lines: username, then password. One-time:
@@ -114,36 +113,36 @@ let
           defaultMonitorOption: "all", defaultNewItemMonitorOption: "all", defaultTags: []}' <<< "$folder")"
     done
 
-    # nixarr has no settings-sync for Lidarr. forceSave skips the connection test, so a client that's down at
-    # boot (slskd before its first login) is still added; Lidarr's health checks flag it until it's up.
-    # An existing one gets the declared fields back if they drifted. Lidarr returns secrets as ******** (and keeps
-    # the stored one when sent back), so those are set on creation and never compared.
+    # nixarr has no settings-sync for Lidarr, nor for any arr's notifications. forceSave skips the connection test,
+    # so a client that's down at boot (slskd before its first login) is still added; the app's health checks flag it
+    # until it's up. An existing one gets the declared fields back if they drifted. The arrs return secrets as
+    # ******** (and keep the stored one when sent back), so those are set on creation and never compared.
     # A new notification gets every event its type supports (onX = supportsOnX).
-    ensure_provider() { # <downloadclient|indexer|notification> <implementation> <name> <json object of field values>
+    ensure_provider() { # <app> <downloadclient|indexer|notification> <implementation> <name> <json object of field values>
       local fill='.fields |= map(.name as $field | if $values | has($field) then .value = $values[$field] else . end)'
       local existing
-      existing=$(api lidarr GET "/$1" | jq -c --arg implementation "$2" 'first(.[] | select(.implementation == $implementation)) // empty')
+      existing=$(api "$1" GET "/$2" | jq -c --arg implementation "$3" 'first(.[] | select(.implementation == $implementation)) // empty')
       if [ -z "$existing" ]; then
-        api lidarr GET "/$1/schema" \
-          | jq --arg implementation "$2" --arg name "$3" --argjson values "$4" \
+        api "$1" GET "/$2/schema" \
+          | jq --arg implementation "$3" --arg name "$4" --argjson values "$5" \
               ".[] | select(.implementation == \$implementation) | .name = \$name | .enable = true
                | .enableRss = (.supportsRss // false) | .enableAutomaticSearch = (.supportsSearch // false)
                | .enableInteractiveSearch = (.supportsSearch // false)
                | reduce (keys[] | select(startswith(\"supportsOn\"))) as \$key (.; .[\"on\" + (\$key | ltrimstr(\"supportsOn\"))] = .[\$key])
                | $fill" \
-          | api lidarr POST "/$1?forceSave=true" --data @- >/dev/null
-      elif jq -e --argjson values "$4" \
+          | api "$1" POST "/$2?forceSave=true" --data @- >/dev/null
+      elif jq -e --argjson values "$5" \
           'any(.fields[]; .name as $field | .value as $value
                | ($values | has($field)) and $value != "********" and $value != $values[$field])' \
           <<< "$existing" >/dev/null; then
-        jq --argjson values "$4" "$fill" <<< "$existing" \
-          | api lidarr PUT "/$1/$(jq .id <<< "$existing")?forceSave=true" --data @- >/dev/null
+        jq --argjson values "$5" "$fill" <<< "$existing" \
+          | api "$1" PUT "/$2/$(jq .id <<< "$existing")?forceSave=true" --data @- >/dev/null
       fi
     }
     # qBittorrent's WebUI whitelists the VPN bridge, so no password.
-    ensure_provider downloadclient QBittorrent qBittorrent \
+    ensure_provider lidarr downloadclient QBittorrent qBittorrent \
       '{"host":"${qbittorrentHost}","port":${toString qbittorrentPort},"musicCategory":"lidarr"}'
-    ensure_provider downloadclient Sabnzbd SABnzbd "$(jq -n --arg key "$(cat "$secrets/sabnzbd.api-key")" \
+    ensure_provider lidarr downloadclient Sabnzbd SABnzbd "$(jq -n --arg key "$(cat "$secrets/sabnzbd.api-key")" \
       '{host: "127.0.0.1", port: ${toString config.nixarr.sabnzbd.guiPort}, apiKey: $key, musicCategory: "lidarr"}')"
     ${lib.optionalString config.services.slskd.enable ''
       # Soulseek through the Tubifarry plugin (slskd.nix), on the VPN bridge.
@@ -153,10 +152,10 @@ let
         slskd=$(jq -n --arg key "$slskd_key" \
           '{baseUrl: "http://${qbittorrentHost}:${toString config.services.slskd.settings.web.port}", apiKey: $key}')
         # Skip peers already holding 100+ queued requests: they answer "overwhelmed" or never start.
-        ensure_provider indexer SlskdIndexer Soulseek "$(jq -c '. + {maximumPeerQueueLength: 100}' <<< "$slskd")"
+        ensure_provider lidarr indexer SlskdIndexer Soulseek "$(jq -c '. + {maximumPeerQueueLength: 100}' <<< "$slskd")"
         # Fail a release stuck in a peer's queue (or stalled) for 2 hours, so Lidarr blocklists it and tries
         # another peer; unset, a peer that never sends holds the album forever.
-        ensure_provider downloadclient SlskdClient Soulseek "$(jq -c '. + {timeout: 2}' <<< "$slskd")"
+        ensure_provider lidarr downloadclient SlskdClient Soulseek "$(jq -c '. + {timeout: 2}' <<< "$slskd")"
         # Tubifarry learns slskd's download folder only in its connection test, which forceSave skips; without it
         # every finished download points at "/<folder>" and sits in the queue. Re-save with the test once slskd
         # reaches the Soulseek server (it needs a few seconds after boot).
@@ -172,8 +171,11 @@ let
     ''}
     ${lib.optionalString (config.nixarr.plex.enable && config.sops.secrets ? plex_token) ''
       # Plex's own library scanning is off, so without this, imports never show up until a manual scan.
-      ensure_provider notification PlexServer Plex "$(jq -n --arg token "$(cat ${config.sops.secrets.plex_token.path})" \
-        '{host: "127.0.0.1", port: 32400, authToken: $token, updateLibrary: true}')"
+      plex=$(jq -n --arg token "$(cat ${config.sops.secrets.plex_token.path})" \
+        '{host: "127.0.0.1", port: 32400, authToken: $token, updateLibrary: true}')
+      for app in sonarr radarr lidarr; do
+        ensure_provider "$app" notification PlexServer Plex "$plex"
+      done
     ''}
 
     # Lidarr ships with renaming off, which skips its track format (album folder included) and drops every
