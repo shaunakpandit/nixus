@@ -60,7 +60,8 @@ in
         # Tailscale only: no traffic through Plex's servers.
         [RelayEnabled]=0
         # Other tailnet clients (reaching 100.x directly) stream as local.
-        [LanNetworksBandwidth]="100.64.0.0/10,fd7a:115c:a1e0::/48"
+        # Setting this drops Plex's default, the server's own subnet, so the home LAN is listed too.
+        [LanNetworksBandwidth]="192.168.4.0/22,100.64.0.0/10,fd7a:115c:a1e0::/48"
       )
       current=$(curl -fsS -H "X-Plex-Token: $token" $api/:/prefs)
       for setting in "''${!wanted[@]}"; do
