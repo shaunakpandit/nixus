@@ -66,7 +66,7 @@ Macs import `system/profiles/mac.nix` and `home/profiles/mac.nix` and are listed
 
 ## sops
 
-Secrets live encrypted in `secrets/<host>.yaml`. Each host decrypts its own file (t14's key also opens every other file, and thoth's opens t14's and rama's), and they're decrypted at boot into `/run/secrets` (never the Nix store). `.sops.yaml` lists which age keys can open which file. The `sops`, `age` and `ssh-to-age` tools come from `system/sops.nix` once it's imported; before that, use `nix develop` in the repo.
+Secrets live encrypted in `secrets/<host>.yaml`. Each host decrypts its own file (t14's key also opens every other file, and thoth's opens rama's), and they're decrypted at boot into `/run/secrets` (never the Nix store). `.sops.yaml` lists which age keys can open which file. The `sops`, `age` and `ssh-to-age` tools come from `system/sops.nix` once it's imported; before that, use `nix develop` in the repo.
 
 ### Set up a host
 
