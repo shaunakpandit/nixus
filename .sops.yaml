@@ -7,11 +7,15 @@ keys:
   - &d4080 age1yuyh8269nurw8jasvr2uc7d8636wtps5cwgkjc0vhpjthlvtjyzsh703m8
   # rama's own key (~/.config/sops/age/keys.txt on rama).
   - &rama age1thzmy5rg5k6f2mg3k5mz6d8422pf8z6dej7he4vqsjflmyzms3ls8qc8et
+  # thoth's own key (~/.config/sops/age/keys.txt on thoth).
+  - &thoth THOTH_PUBLIC_KEY
 creation_rules:
+  # thoth too, so it can edit t14's and rama's secrets.
   - path_regex: secrets/t14\.yaml$
     key_groups:
       - age:
           - *void
+          - *thoth
   # void too, so t14 can edit it.
   - path_regex: secrets/d4080\.yaml$
     key_groups:
@@ -22,6 +26,12 @@ creation_rules:
     key_groups:
       - age:
           - *rama
+          - *void
+          - *thoth
+  - path_regex: secrets/thoth\.yaml$
+    key_groups:
+      - age:
+          - *thoth
           - *void
   - path_regex: secrets/learnharness\.yaml$
     key_groups:

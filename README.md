@@ -66,14 +66,14 @@ Macs import `system/profiles/mac.nix` and `home/profiles/mac.nix` and are listed
 
 ## sops
 
-Secrets live encrypted in `secrets/<host>.yaml`. Each host can only decrypt its own file, and they're decrypted at boot into `/run/secrets` (never the Nix store). `.sops.yaml` lists which age keys can open which file. The `sops`, `age` and `ssh-to-age` tools come from `system/sops.nix` once it's imported; before that, use `nix develop` in the repo.
+Secrets live encrypted in `secrets/<host>.yaml`. Each host decrypts its own file (t14's key also opens every other file, and thoth's opens t14's and rama's), and they're decrypted at boot into `/run/secrets` (never the Nix store). `.sops.yaml` lists which age keys can open which file. The `sops`, `age` and `ssh-to-age` tools come from `system/sops.nix` once it's imported; before that, use `nix develop` in the repo.
 
 ### Set up a host
 
 1. Generate an age key on the machine (keep a backup; losing it means losing the secrets):
    ```sh
    mkdir -p ~/.config/sops/age
-   age-keygen -o ~/.config/sops/age/keys.txt
+   age-keygen -pq=false -o ~/.config/sops/age/keys.txt
    age-keygen -y ~/.config/sops/age/keys.txt   # prints the public key, age1...
    ```
    On a server with an SSH host key you can use that instead: `ssh-to-age < /etc/ssh/ssh_host_ed25519_key.pub`, and set `sops.age.sshKeyPaths = [ "/etc/ssh/ssh_host_ed25519_key" ];` in step 4.
@@ -168,7 +168,7 @@ A host imports one system profile and one home profile; each profile imports the
 | `system/gaming/starcitizen.nix` | RSI launcher via nix-citizen, input/cache tweaks | d4080 |
 | `system/nvidia.nix` / `nvidiaLegacy.nix` | NVIDIA drivers (current / Pascal-era) | d4080 / thoth, rama |
 | `system/laptop.nix` | Power management, backlight | t14 |
-| `system/sops.nix` | sops-nix, decrypts `secrets/<host>.yaml` | t14 |
+| `system/sops.nix` | sops-nix, decrypts `secrets/<host>.yaml` | t14, d4080, rama, thoth |
 | `system/mtp.nix` | MTP device access | thoth |
 | `system/claudebox.nix` | microVMs where Claude runs isolated (internet + home DNS only), one per `claudebox.boxes.<name>`, sharing a CPU/RAM pool and optionally the GPU (virgl); setup steps in the file | thoth |
 | `home/protondrive.nix` | Mounts Proton Drive at `~/ProtonDrive` with rclone (needs sops secrets, below) | t14 |

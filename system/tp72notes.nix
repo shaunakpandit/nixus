@@ -1,7 +1,7 @@
 # Files voice notes from a TP-7 recorder into the notes repo when it is plugged in: transcripts, tasks and links between notes.
 # The package, service and udev rules come from github.com/shaunakpandit/tp72notes; watch a run with `journalctl -fu tp72notes`.
 #
-# One-time setup, as var.username: put an OpenRouter key in ~/.config/openrouter/api_key (chmod 600).
+# The host's sops file needs openrouter_api_key.
 # Pushing notes uses ~/.ssh/id_ed25519, which must work without a passphrase.
 { config, ... }:
 let
@@ -12,7 +12,16 @@ let
   };
 in
 {
-  imports = [ "${src}/nix/module.nix" ];
+  imports = [
+    ./sops.nix
+    "${src}/nix/module.nix"
+  ];
+
+  # Linked to where tp72notes looks for it.
+  sops.secrets.openrouter_api_key = {
+    owner = config.var.username;
+    path = "/home/${config.var.username}/.config/openrouter/api_key";
+  };
 
   services.tp72notes = {
     enable = true;
