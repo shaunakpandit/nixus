@@ -6,6 +6,7 @@
     ../../system/profiles/server.nix
     ../../system/nvidiaLegacy.nix
     ../../system/mtp.nix
+    ../../system/tp72notes.nix
     ../../system/claudebox.nix
     ../../system/rex.nix
     # ../../containers/portainer.nix
