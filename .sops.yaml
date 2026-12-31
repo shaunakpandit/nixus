@@ -8,7 +8,7 @@ keys:
   # rama's own key (~/.config/sops/age/keys.txt on rama).
   - &rama age1thzmy5rg5k6f2mg3k5mz6d8422pf8z6dej7he4vqsjflmyzms3ls8qc8et
   # thoth's own key (~/.config/sops/age/keys.txt on thoth).
-  - &thoth THOTH_PUBLIC_KEY
+  - &thoth age1yk8p4tt2nhyuwy7l5s6whr96297gl8lnhzxmf968tl6sc83xfv2q46wutk
 creation_rules:
   # thoth too, so it can edit t14's and rama's secrets.
   - path_regex: secrets/t14\.yaml$
