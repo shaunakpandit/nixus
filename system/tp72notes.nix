@@ -7,8 +7,8 @@
 let
   # Fetched during evaluation because it provides a module, which a package source can't.
   src = builtins.fetchTarball {
-    url = "https://github.com/shaunakpandit/tp72notes/archive/1e2e0e528c4611d84416f0a513c82a453c450e5f.tar.gz";
-    sha256 = "1gkm4md6znwv9bvsjzhrqv81jnsmhnjp4npyfxira5xgiha7453w";
+    url = "https://github.com/shaunakpandit/tp72notes/archive/f45d91fb688ddd8ec3565672751db0f6e3387651.tar.gz";
+    sha256 = "1s122jn5s356y2x7qg1c6c2fisnxicmyz2rdafgbidy4gcldliyh";
   };
 in
 {
