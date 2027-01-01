@@ -305,7 +305,12 @@ in
     };
   };
 
-  xdg.mimeApps = {
+  programs.aerospace.settings.mode.main.binding = lib.mkIf pkgs.stdenv.hostPlatform.isDarwin {
+    cmd-shift-b = "exec-and-forget open -n \"${config.programs.librewolf.finalPackage}/Applications/LibreWolf.app\"";
+  };
+
+  # On a Mac the default browser is set in System Settings > Desktop & Dock.
+  xdg.mimeApps = lib.mkIf pkgs.stdenv.hostPlatform.isLinux {
     enable = true;
     defaultApplications = lib.genAttrs [
       "text/html"

@@ -7,8 +7,11 @@
     ../choose.nix
     ../ghostty.nix
     ../followTerminal.nix
-    ../zen.nix
+    ../rex.nix
+    ../zed.nix
     ../shell/claudeCode.nix
+    ../shell/claudeRex.nix
+    ../shell/claudeTools.nix
   ];
 
   # Stylix themes these even when the app isn't installed; on macOS they'd only clutter $HOME.

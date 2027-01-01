@@ -1,4 +1,4 @@
-# Claude Code extras for work: all of gh, agent-browser, ffmpeg, rex.
+# Claude Code extras for the Macs: all of gh, agent-browser, ffmpeg, rex, local dev servers.
 { lib, pkgs, ... }:
 {
   home.packages = [
@@ -20,7 +20,7 @@
       - `rex` also runs outside the sandbox (which blocks its server's socket) only as exactly one bare call. Run it alone, as above, or it can't connect.
     '';
     settings = {
-      # nixpkgs' Chrome instead of agent-browser downloading its own; no Chrome is installed on thea.
+      # nixpkgs' Chrome instead of agent-browser downloading its own; the Macs have no Chrome installed.
       env.AGENT_BROWSER_EXECUTABLE_PATH = lib.getExe pkgs.google-chrome;
       permissions = {
         allow = [
@@ -55,6 +55,8 @@
           "Bash(agent-browser *upload *)"
         ];
       };
+      # The sandbox refuses localhost connections without this, so Claude can't reach dev servers (:8000).
+      sandbox.network.allowLocalBinding = true;
       sandbox.excludedCommands = [
         # gh needs ~/.config/gh (denied in the sandbox) and the GitHub API (not reachable through its proxy).
         "gh *"

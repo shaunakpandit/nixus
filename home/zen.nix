@@ -1,4 +1,4 @@
-# Zen's extensions (the app is a cask in system/profiles/mac.nix), as enterprise policies in its
+# Zen's extensions (the app is a cask in system/darwin/zen.nix), as enterprise policies in its
 # macOS defaults domain: installed from the pinned firefox-addons xpis and kept installed.
 # Check them at about:policies.
 {
@@ -18,6 +18,9 @@ let
   };
 in
 {
+  programs.aerospace.settings.mode.main.binding.cmd-shift-b =
+    "exec-and-forget open -n \"/Applications/Zen.app\"";
+
   targets.darwin.defaults."app.zen-browser.zen" = {
     EnterprisePoliciesEnabled = true;
     ExtensionSettings = lib.listToAttrs (

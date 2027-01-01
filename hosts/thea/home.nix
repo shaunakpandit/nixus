@@ -3,9 +3,7 @@
     ./variables.nix
     ../../home/profiles/mac.nix
     ../../home/work
-    ../../home/zed.nix
-    ../../home/rex.nix
-    ../../home/shell/claudeRex.nix
+    ../../home/zen.nix
     ../../home/personalTailnet.nix
   ];
 

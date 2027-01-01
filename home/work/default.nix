@@ -4,7 +4,7 @@
   imports = [
     ./dev.nix
     ./aliases.nix
-    ./claude.nix
+    ./pickers.nix
     ./theaShare.nix
     ./workspace.nix
   ];
@@ -18,6 +18,9 @@
     caddy
     powershell
   ];
+
+  programs.aerospace.settings.mode.main.binding.cmd-shift-t =
+    "exec-and-forget open -n \"/Applications/Microsoft Teams.app\"";
 
   programs.git = {
     lfs.enable = true;

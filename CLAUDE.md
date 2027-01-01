@@ -1,12 +1,13 @@
 # CLAUDE.md
 
-A NixOS flake (nixos-unstable + home-manager, nix-darwin for the Mac) for five machines. The repo lives at `~/dev/nixus` (the rebuild alias depends on it) and is public, so **never write secrets into it.** The goal is a repo a human reads easily, where adding a host is a few lines.
+A NixOS flake (nixos-unstable + home-manager, nix-darwin for the Macs) for six machines. The repo lives at `~/dev/nixus` (the rebuild alias depends on it) and is public, so **never write secrets into it.** The goal is a repo a human reads easily, where adding a host is a few lines.
 
 | Host    | User      | Role                                                                     |
 |---------|-----------|--------------------------------------------------------------------------|
 | `t14`   | `void`    | ThinkPad T14 AMD laptop: CachyOS kernel, mango WM, gaming, sops          |
 | `d4080` | `void`    | NVIDIA desktop: CachyOS kernel, mango WM, gaming, Star Citizen           |
 | `thea`  | `shaunakpandit` | Work MacBook Pro (nix-darwin): AeroSpace, Homebrew casks, dev databases |
+| `m4pro` | `shaunak` | Personal MacBook Pro (nix-darwin): Go, AeroSpace, LibreWolf, Rex, MySQL, Docker |
 | `thoth` | `hugh`    | Headless server, legacy NVIDIA: most containers, claudebox microVM       |
 | `rama`  | `icarus`  | Headless server: pihole, unbound, glance agent                           |
 
@@ -46,7 +47,7 @@ The edit hook (`home/shell/claudeCodeBase.nix`) formats and lints each `.nix` fi
 3. **Bug fixes reproduce first.** Rebuild the broken config with `extendModules` and watch it fail. Then add an assertion to the feature file whose message names the fix, plus a `checks.nix` entry proving the assertion fires on the broken config. `checks.pihole-dns-fallback` is the template.
 4. Evaluation can't see runtime paths like who connects to which port. Don't remove access (firewall ports, services, permissions) based on reasoning alone; compare the effective result against master (e.g. the open port set) and keep it identical unless the user agrees to change it.
 5. New files are invisible to flakes until `git add`ed. Stage them.
-6. Never activate. Report the files changed, the hosts affected, and what you verified, then ask the user to run `rb` (`sudo nixos-rebuild switch --flake ~/dev/nixus#<host>`, or `darwin-rebuild` on thea).
+6. Never activate. Report the files changed, the hosts affected, and what you verified, then ask the user to run `rb` (`sudo nixos-rebuild switch --flake ~/dev/nixus#<host>`, or `darwin-rebuild` on a Mac).
 
 Claude's allowed and denied commands are in `home/shell/claudeCode.nix`. Run `nix` commands alone (no pipes or `&&`), or the Bash sandbox blocks the daemon socket. Use `nix build --no-link` so no `result` symlink lands in the repo.
 
@@ -65,7 +66,7 @@ system/ home/ containers/   features: one service or tool per file
 ```
 
 - **Hosts** import exactly one system profile and one home profile, plus extra features, and hold only what is unique to the machine (kernel, firewall ports, ssh keys, secrets, `stateVersion`). Two hosts carrying the same lines means it belongs in a profile or feature.
-- **Profiles**: `base` (every NixOS host) → `desktop` (t14, d4080); `base` → `server` (thoth, rama); `mac` (thea, nix-darwin). On the home side, `mac` imports `base`, so `home/profiles/base.nix` must stay portable (no wayland, systemd user services, or Linux-only packages); guard a Linux-only line in a shared module with `lib.mkIf pkgs.stdenv.hostPlatform.isLinux`. Packages every host wants go in `system/cli.nix`.
+- **Profiles**: `base` (every NixOS host) → `desktop` (t14, d4080); `base` → `server` (thoth, rama); `mac` (thea, m4pro, nix-darwin). On the home side, `mac` imports `base`, so `home/profiles/base.nix` must stay portable (no wayland, systemd user services, or Linux-only packages); guard a Linux-only line in a shared module with `lib.mkIf pkgs.stdenv.hostPlatform.isLinux`. Packages every host wants go in `system/cli.nix`.
 - **Features** are switched on by importing them, never by enable-flags. A feature imports its own flake module (`system/mango.nix` imports `inputs.mangowm.nixosModules.mango`), so `flake.nix` never learns which host uses what. A rule a feature depends on lives in that feature as an `assertion`.
 - `var.nix` declares the typed `config.var.*` options and their defaults; both base profiles import it. A host's `variables.nix` only sets values (`hostname`, `username`, and any non-defaults) and is imported by both `configuration.nix` and `home.nix`. `homelab.nix` is the one list of LAN addresses, exposed as `config.var.homelab.<name>`; a server needs its own entry (tailscale advertises it).
 - Lists such as `extraGroups` and `systemPackages` merge: add to them, don't redefine them.

@@ -26,7 +26,4 @@ in
   };
 
   home.sessionVariables.DOTNET_ROOT = "${dotnet}/share/dotnet";
-
-  # The sandbox refuses localhost connections without this, so Claude can't reach dev servers (:8000).
-  programs.claude-code.settings.sandbox.network.allowLocalBinding = true;
 }

@@ -338,7 +338,7 @@ let
       ## Owner's NixOS config
 
       `/etc/nixus` is a read-only snapshot of github.com/shaunakpandit/nixus, the flake that builds the owner's
-      machines (t14, d4080, thea, thoth, rama) and this VM. It's as of thoth's last rebuild and may trail GitHub.
+      machines (t14, d4080, thea, m4pro, thoth, rama) and this VM. It's as of thoth's last rebuild and may trail GitHub.
       Look there only when a task concerns the owner's machines, tools or setup: read its CLAUDE.md first, then just the files you need.
       To change it: `gh repo clone shaunakpandit/nixus ~/nixus` (or `git pull` an existing clone), branch, and open a PR
       following that CLAUDE.md. You can't rebuild or activate the owner's hosts from here.
