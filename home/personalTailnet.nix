@@ -12,18 +12,10 @@
 let
   stateDir = "${config.xdg.dataHome}/tailscale-personal";
   socket = "${stateDir}/tailscaled.sock";
-  # A new claudebox VM (system/claudebox.nix) needs its name here too.
-  servers =
-    lib.imap0
-      (index: name: {
-        inherit name;
-        port = toString (17300 + index);
-      })
-      [
-        "thoth"
-        "rama"
-        "claudebox"
-      ];
+  servers = lib.imap0 (index: name: {
+    inherit name;
+    port = toString (17300 + index);
+  }) (import ./rexServers.nix);
   forwards =
     map (server: {
       agent = "rex-${server.name}";
