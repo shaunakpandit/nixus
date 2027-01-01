@@ -41,5 +41,7 @@
     "tailscale-app"
     # nixpkgs builds Plexamp for x86_64-linux only.
     "plexamp"
+    # The Rex app; its CLI and settings are in home/rex.nix.
+    "rex-app"
   ];
 }
