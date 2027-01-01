@@ -1,5 +1,7 @@
 # LAN addresses, available everywhere as config.var.homelab.<name>
 {
+  # The whole home network, for services that treat every LAN device as local
+  lan = "192.168.4.0/22";
   thoth = "192.168.4.28";
   rama = "192.168.4.29";
   d4080 = "192.168.4.30";

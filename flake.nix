@@ -1,5 +1,5 @@
 {
-  description = "NixOS hosts t14, d4080, thoth, rama; nix-darwin host thea";
+  description = "NixOS hosts t14, d4080, thoth, rama; nix-darwin hosts thea, m4pro";
 
   inputs = {
     nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
@@ -146,6 +146,9 @@
         rama = mkHost "rama";
       };
 
-      darwinConfigurations.thea = mkMac "thea";
+      darwinConfigurations = {
+        thea = mkMac "thea";
+        m4pro = mkMac "m4pro";
+      };
     };
 }

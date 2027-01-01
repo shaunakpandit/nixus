@@ -1,6 +1,6 @@
 # choose, a native fuzzy picker, as the macOS counterpart of fuzzel: an app launcher on cmd-space
 # (casks included, since Homebrew puts them in /Applications), on cmd-shift-enter a menu of the
-# other pickers (System Settings panes, Thea's PRs and issues), and on alt-shift-w/e/r the web searches.
+# other pickers (System Settings panes, and what features add to choose.pickers), and on alt-shift-w/e/r the web searches.
 {
   config,
   lib,
@@ -89,52 +89,6 @@ let
     "Wi-Fi" = "com.apple.wifi-settings-extension";
   };
 
-  # `gh <args>` for the Thea repo, printing "#number title" lines.
-  theaList =
-    args:
-    "${lib.getExe config.programs.gh.package} ${args} -R TheaStudy/Thea --json number,title --jq '.[] | \"#\\(.number) \\(.title)\"'";
-
-  # Thea's open issues and PRs are picked from a cache that the pickers menu refreshes in the
-  # background each time it opens, so they open in milliseconds. Listing all ~1000 issues takes
-  # ~5.5 s (gh pages 100 per request), so `quick` merges the newest 30 issues and fetches the PRs
-  # (~0.5 s, usually done before you've picked from the menu), and `full` replaces the issues,
-  # which drops closed ones and picks up renamed ones. A failed fetch leaves the cache as it was.
-  theaCache = ''"$HOME/Library/Caches/choose"'';
-
-  refresh = script "thea-refresh" ''
-    mkdir -p ${theaCache}
-    # Replaces a cache file in one step, so a picker never reads half of one.
-    save() {
-      temporary=$(mktemp ${theaCache}/.XXXXXX)
-      cat > "$temporary"
-      mv "$temporary" ${theaCache}/"$1"
-    }
-    case "$1" in
-      quick)
-        { prs=$(${theaList "pr list --limit 200"}) && printf '%s' "$prs" | save prs; } &
-        if newest=$(${theaList "issue list --limit 30"}); then
-          { printf '%s\n' "$newest"; cat ${theaCache}/issues 2>/dev/null || true; } \
-            | awk 'NF && !seen[$1]++' | sort -t '#' -k 2,2nr | save issues
-        fi
-        wait
-        ;;
-      full)
-        all=$(${theaList "issue list --limit 2000"}) && printf '%s' "$all" | save issues
-        ;;
-    esac
-  '';
-
-  # Picks from the "#number title" lines `input` redirects in; `path` is the GitHub URL segment.
-  thea =
-    name: input: path:
-    script name ''
-      # -e opens an empty list too (no review requests, say) rather than nothing at all.
-      choice=$(${choose} -e -p ${name} ${input}) || exit 0
-      [ -n "$choice" ] || exit 0
-      number=''${choice%% *}
-      open -a Zen "https://github.com/TheaStudy/Thea/${path}/''${number#\#}"
-    '';
-
   searches = lib.mapAttrs (_name: lib.getExe) {
     google = search "google" "https://google.com/search?q=";
     nix-options = search "nix-options" "https://search.nixos.org/options?channel=unstable&query=";
@@ -142,44 +96,47 @@ let
   };
 
   pick = script "pick" (
-    # Never waits on the cache refresh: a pick made before it lands reads the previous cache. Review
-    # and my PRs aren't cached: they're fetched fresh on every open (~0.6 s each, in parallel) into
-    # pipes on fds 3-4, which the picker exec'd below inherits and reads, waiting only if you picked
-    # before they landed.
-    ''
-      ${lib.getExe refresh} quick > /dev/null 2>&1 &
-      ${lib.getExe refresh} full > /dev/null 2>&1 &
-      exec 3< <(${theaList "pr list --limit 200 --search review-requested:@me"}) \
-        4< <(${theaList "pr list --limit 200 --author @me"})
-    ''
-    + menu "pickers" (lib.mapAttrs (_name: lib.getExe) {
-      settings = script "settings" (menu "settings" settingsPanes "open");
-      prs = thea "prs" "< ${theaCache}/prs" "pull";
-      "review prs" = thea "review-prs" "<&3" "pull";
-      "my prs" = thea "my-prs" "<&4" "pull";
-      issues = thea "issues" "< ${theaCache}/issues" "issues";
-    }) "exec"
+    config.choose.onOpen
+    + menu "pickers" (lib.mapAttrs (_name: lib.getExe) config.choose.pickers) "exec"
   );
 in
 {
-  home.packages = [
-    launch
-    pick
-  ];
-
-  programs.aerospace.settings.mode.main.binding = {
-    cmd-space = "exec-and-forget ${lib.getExe launch}";
-    cmd-shift-enter = "exec-and-forget ${lib.getExe pick}";
-    alt-shift-w = "exec-and-forget ${searches.google}";
-    alt-shift-e = "exec-and-forget ${searches.nix-options}";
-    alt-shift-r = "exec-and-forget ${searches.homemanager-options}";
+  options.choose = {
+    pickers = lib.mkOption {
+      type = lib.types.attrsOf lib.types.package;
+      description = "The pickers menu's entries: a name and the program it runs.";
+    };
+    onOpen = lib.mkOption {
+      type = lib.types.lines;
+      default = "";
+      description = "Shell run each time the pickers menu opens, before it shows.";
+    };
   };
 
-  # Frees cmd-space from Spotlight (hotkey 64). -dict-add keeps the other customized system shortcuts,
-  # which writing the whole AppleSymbolicHotKeys dict through targets.darwin.defaults would wipe.
-  home.activation.spotlightHotkey = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
-    run /usr/bin/defaults write com.apple.symbolichotkeys AppleSymbolicHotKeys \
-      -dict-add 64 '<dict><key>enabled</key><false/></dict>'
-    run /System/Library/PrivateFrameworks/SystemAdministration.framework/Resources/activateSettings -u
-  '';
+  config = {
+    # For features that add pickers (home/work/pickers.nix).
+    lib.choose = { inherit choose script; };
+    choose.pickers.settings = script "settings" (menu "settings" settingsPanes "open");
+
+    home.packages = [
+      launch
+      pick
+    ];
+
+    programs.aerospace.settings.mode.main.binding = {
+      cmd-space = "exec-and-forget ${lib.getExe launch}";
+      cmd-shift-enter = "exec-and-forget ${lib.getExe pick}";
+      alt-shift-w = "exec-and-forget ${searches.google}";
+      alt-shift-e = "exec-and-forget ${searches.nix-options}";
+      alt-shift-r = "exec-and-forget ${searches.homemanager-options}";
+    };
+
+    # Frees cmd-space from Spotlight (hotkey 64). -dict-add keeps the other customized system shortcuts,
+    # which writing the whole AppleSymbolicHotKeys dict through targets.darwin.defaults would wipe.
+    home.activation.spotlightHotkey = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
+      run /usr/bin/defaults write com.apple.symbolichotkeys AppleSymbolicHotKeys \
+        -dict-add 64 '<dict><key>enabled</key><false/></dict>'
+      run /System/Library/PrivateFrameworks/SystemAdministration.framework/Resources/activateSettings -u
+    '';
+  };
 }

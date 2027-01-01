@@ -12,10 +12,8 @@ in
     ../../system/darwin/mysql.nix
     ../../system/darwin/postgresql.nix
     ../../system/darwin/redis.nix
+    ../../system/darwin/zen.nix
   ];
-
-  # nixpkgs builds Plexamp for x86_64-linux only.
-  homebrew.casks = [ "plexamp" ];
 
   # After Finder, which macOS always puts first. Home Manager Apps are home-manager's copies of nixpkgs apps.
   system.defaults.dock.persistent-apps = [

@@ -38,7 +38,10 @@
   # tailscale-app is the standalone app (a system extension macOS network settings see), not
   # nix-darwin's services.tailscale, a CLI-only tailscaled that System Settings never recognizes.
   homebrew.casks = [
-    "zen"
     "tailscale-app"
+    # nixpkgs builds Plexamp for x86_64-linux only.
+    "plexamp"
+    # The Rex app; its CLI and settings are in home/rex.nix.
+    "rex-app"
   ];
 }

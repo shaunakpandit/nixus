@@ -1,6 +1,6 @@
 # nixus
 
-A NixOS flake (nixos-unstable + home-manager, plus nix-darwin for the work Mac) for my laptops, desktop and home servers. Everything is declarative: packages, dotfiles, services and containers all live here, and secrets are encrypted with sops-nix. The repo is expected at `~/dev/nixus`.
+A NixOS flake (nixos-unstable + home-manager, plus nix-darwin for the Macs) for my laptops, desktop and home servers. Everything is declarative: packages, dotfiles, services and containers all live here, and secrets are encrypted with sops-nix. The repo is expected at `~/dev/nixus`.
 
 ## Hosts
 
@@ -9,6 +9,7 @@ A NixOS flake (nixos-unstable + home-manager, plus nix-darwin for the work Mac) 
 | `t14`   | `void`   | ThinkPad T14 AMD              | Laptop: mango WM, CachyOS kernel, gaming, sops, builds offloaded to thoth |
 | `d4080` | `void`   | Desktop, RTX 4080             | Desktop: mango WM, CachyOS kernel, gaming, Star Citizen                  |
 | `thea`  | `shaunakpandit` | Work MacBook Pro (nix-darwin) | AeroSpace, Teams, OneDrive/SharePoint, Docker, MySQL, PostgreSQL, Redis, PHP/Node/.NET |
+| `m4pro` | `shaunak` | Personal MacBook Pro (nix-darwin) | Go development: AeroSpace, LibreWolf, Rex, Zed, Docker, MySQL, Prism Launcher, RuneLite |
 | `thoth` | `hugh`   | Headless server, legacy NVIDIA | Main homelab: Plex, Open WebUI, Crafty, Glance/Gatus, claudebox VM |
 | `rama`  | `icarus` | Dell Precision 5810           | Homelab DNS, media: Pi-hole, Unbound, Grimmory                          |
 
@@ -47,7 +48,7 @@ LAN addresses for all of them are in `homelab.nix`.
 
 Macs import `system/profiles/mac.nix` and `home/profiles/mac.nix` and are listed under `darwinConfigurations` in `flake.nix` (`mkMac`). nixpkgs supplies every CLI tool; Homebrew (`system/darwin/homebrew.nix`) installs only the casks nixpkgs can't build, and every rebuild uninstalls any formula or cask not listed there.
 
-1. Install Nix with the [NixOS installer](https://github.com/NixOS/nix-installer) and Homebrew, then clone the repo to `~/dev/nixus`.
+1. Install Nix with the [NixOS installer](https://github.com/NixOS/nix-installer) (uninstall any older Nix first) and Homebrew, then clone the repo to `~/dev/nixus`.
 2. Unlink dotfiles home-manager now owns (it backs up plain files as `*.backup`, but writes through symlinked directories): `~/.zshrc`, `~/.config/{aerospace,ghostty,nvim,starship.toml,tmux}`.
 3. First switch, which installs `darwin-rebuild` (it asks you to move `/etc/nix/nix.conf`, `/etc/zshrc` and `/etc/bashrc` aside to `*.before-nix-darwin` if they exist):
    ```sh
@@ -153,10 +154,10 @@ A host imports one system profile and one home profile; each profile imports the
 - **system/profiles/base.nix**: stylix theme, boot, locale, store optimisation and weekly GC, NetworkManager, printing, zsh, the user account, shared CLI packages.
 - **system/profiles/desktop.nix**: base plus pipewire audio, the mango Wayland compositor, QMK/peripheral udev rules, Helium browser policies, Dolphin, Plexamp.
 - **system/profiles/server.nix**: base plus fail2ban, tailscale (subnet router), Docker/OCI with weekly image refresh and the NVIDIA container toolkit, terminfo for SSH, compose2nix.
-- **system/profiles/mac.nix**: nix-darwin base: stylix, the shared CLI packages, Nix GC, declarative Homebrew, Zen, the Tailscale app.
+- **system/profiles/mac.nix**: nix-darwin base: stylix, the shared CLI packages, Nix GC, declarative Homebrew, Plexamp, the Rex app, the Tailscale app.
 - **home/profiles/base.nix**: zsh/shell, tmux, Neovim with LSPs and formatters, dev tools, CLI utilities, `mytools`. Kept portable for macOS hosts.
 - **home/profiles/desktop.nix**: mango config, Ghostty, LibreWolf, mangobar, the dark/light theme toggle, Fuzzel, feh, Sioyek, EasyEffects, IPTVnator, idle/suspend, cliamp, newsboat, Claude Code.
-- **home/profiles/mac.nix**: base plus AeroSpace, Ghostty, Claude Code.
+- **home/profiles/mac.nix**: base plus AeroSpace, the choose pickers, Ghostty, Rex, Zed, Claude Code with its browser and gh tools. The host picks its browser: `home/librewolf.nix`, or `home/zen.nix` with `system/darwin/zen.nix`.
 
 ## Optional features
 
@@ -175,9 +176,12 @@ A host imports one system profile and one home profile; each profile imports the
 | `home/helium.nix`, `home/discord.nix`, `home/games/*` | Helium browser, Discord (Vencord), Prism Launcher, chess-tui | various |
 | `home/nightlight.nix`, `home/idleSuspend.nix`, `home/joystickIdleInhibit.nix` | Bar night-light toggle, idle screen-off then sleep (battery-only on laptops), no blanking while a gamepad/HOTAS is in use | various |
 | `home/tradingview.nix`, `home/vnc.nix`, `home/dunst.nix` | TradingView, VNC client, notifications | t14 |
-| `home/work` | PHP 8.5 (redis), Node 24, TypeScript, .NET 10, 1Password/AWS CLIs, caddy, PowerShell, work git email | thea |
-| `system/darwin/microsoft365.nix`, `docker.nix` | Teams and OneDrive casks, Docker Desktop | thea |
-| `system/darwin/mysql.nix`, `postgresql.nix`, `redis.nix` | MySQL 8.4, PostgreSQL 16, Redis as launchd agents, localhost only, sockets in `/tmp` | thea |
+| `home/work` | PHP 8.5 (redis), Node 24, TypeScript, .NET 10, 1Password/AWS CLIs, caddy, PowerShell, work git email, pickers for Thea's PRs and issues | thea |
+| `home/go.nix` | delve and golangci-lint | m4pro |
+| `system/darwin/microsoft365.nix`, `zen.nix` | Teams and OneDrive casks, the Zen browser | thea |
+| `system/darwin/docker.nix` | Docker Desktop | thea, m4pro |
+| `system/darwin/mysql.nix` | MySQL 8.4 as a launchd agent, localhost:3307, socket in `/tmp` | thea, m4pro |
+| `system/darwin/postgresql.nix`, `redis.nix` | PostgreSQL 16 and Redis as launchd agents, localhost only | thea |
 
 ### Proton Drive
 
