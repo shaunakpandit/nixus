@@ -10,6 +10,7 @@ A NixOS flake (nixos-unstable + home-manager, plus nix-darwin for the Macs) for 
 | `d4080` | `void`   | Desktop, RTX 4080             | Desktop: mango WM, CachyOS kernel, gaming, Star Citizen                  |
 | `thea`  | `shaunakpandit` | Work MacBook Pro (nix-darwin) | AeroSpace, Teams, OneDrive/SharePoint, Docker, MySQL, PostgreSQL, Redis, PHP/Node/.NET |
 | `m4pro` | `shaunak` | Personal MacBook Pro (nix-darwin) | Go development: AeroSpace, LibreWolf, Rex, Zed, Docker, MySQL, Prism Launcher, RuneLite |
+| `m4pro` | `void` | The same MacBook Pro, booted into Aurora Linux (`hosts/m4pro-nixos`) | Laptop: mango WM, Steam, sops; set up like t14 |
 | `thoth` | `hugh`   | Headless server, legacy NVIDIA | Main homelab: Plex, Open WebUI, Crafty, Glance/Gatus, claudebox VM |
 | `rama`  | `icarus` | Dell Precision 5810           | Homelab DNS, media: Pi-hole, Unbound, Grimmory                          |
 
@@ -56,6 +57,16 @@ Macs import `system/profiles/mac.nix` and `home/profiles/mac.nix` and are listed
    ```
    From then on, `rb` rebuilds.
 4. Grant AeroSpace Accessibility access, and open Tailscale from Applications to approve its system extension and log in.
+
+### Aurora Linux on an Apple Silicon Mac
+
+`m4pro` is both a `darwinConfigurations` and a `nixosConfigurations` entry, so `rb` works on either side of the dual boot.
+
+1. Install NixOS (minimal) with the [Aurora Installer](https://aurorasilicon.org/docs/download/), naming the user `void` and the machine `m4pro`. Keep macOS: deleting it can lock you out of Recovery.
+2. Run `sudo aurora-update`, restart, then clone the repo to `~/dev/nixus`.
+3. Set up sops (below). `secrets/m4pro.yaml` starts as a copy of `secrets/t14.yaml`, so only its recipients change.
+4. Replace `hosts/m4pro-nixos/hardware-configuration.nix` with `/etc/nixos/machine.nix` and `git add` it.
+5. Try it with `sudo nixos-rebuild test --flake ~/dev/nixus#m4pro`, which leaves the boot loader alone, then run `rb`.
 
 ### Servers
 
@@ -136,8 +147,8 @@ var.nix              the typed config.var.* options every host sets in variables
 checks.nix           lints, repo rules and regression tests run by nix flake check
 ports.nix            what a host exposes and which file opened it (nix eval --raw .#ports.<host>)
 hosts/<host>/        picks one profile + extra features; machine-only values (variables.nix)
-system/profiles/     base, desktop, server (NixOS); mac (nix-darwin)
-home/profiles/       base, desktop, mac    (home-manager)
+system/profiles/     base, desktop, laptop, server (NixOS); mac (nix-darwin)
+home/profiles/       base, desktop, laptop, mac (home-manager)
 system/darwin/       macOS-only features: Homebrew casks, launchd databases
 system/ home/        one feature per file; importing it turns it on
 containers/          OCI containers for the servers
@@ -147,16 +158,18 @@ themes/              one theme per file: scheme, wallpaper, overrides
 secrets/             sops-encrypted secrets, one file per host
 ```
 
-A host imports one system profile and one home profile; each profile imports the one below it (`desktop` → `base`, `mac` → `base` on the home side). Features that only some machines want are imported by those hosts directly.
+A host imports one system profile and one home profile; each profile imports the one below it (`laptop` → `desktop` → `base`, `mac` → `base` on the home side). Features that only some machines want are imported by those hosts directly.
 
 ## Profiles
 
 - **system/profiles/base.nix**: stylix theme, boot, locale, store optimisation and weekly GC, NetworkManager, printing, zsh, the user account, shared CLI packages.
 - **system/profiles/desktop.nix**: base plus pipewire audio, the mango Wayland compositor, QMK/peripheral udev rules, Helium browser policies, Dolphin, Plexamp.
+- **system/profiles/laptop.nix**: desktop plus Proton Drive, rama's shares, the OpenRouter key, the tailscale client, compose2nix.
 - **system/profiles/server.nix**: base plus fail2ban, tailscale (subnet router), Docker/OCI with weekly image refresh and the NVIDIA container toolkit, terminfo for SSH, compose2nix.
 - **system/profiles/mac.nix**: nix-darwin base: stylix, the shared CLI packages, Nix GC, declarative Homebrew, Plexamp, the Rex app, the Tailscale app.
 - **home/profiles/base.nix**: zsh/shell, tmux, Neovim with LSPs and formatters, dev tools, CLI utilities, `mytools`. Kept portable for macOS hosts.
 - **home/profiles/desktop.nix**: mango config, Ghostty, LibreWolf, mangobar, the dark/light theme toggle, Fuzzel, feh, Sioyek, EasyEffects, IPTVnator, idle/suspend, cliamp, newsboat, Claude Code.
+- **home/profiles/laptop.nix**: desktop plus the tag 2 dashboard, night light, chess, VNC client, clichat scratchpad, gowifi and gostartools.
 - **home/profiles/mac.nix**: base plus AeroSpace, the choose pickers, Ghostty, Rex, Zed, Claude Code with its browser and gh tools. The host picks its browser: `home/librewolf.nix`, or `home/zen.nix` with `system/darwin/zen.nix`.
 
 ## Optional features
@@ -168,14 +181,17 @@ A host imports one system profile and one home profile; each profile imports the
 | `system/gaming/performance.nix` | CachyOS sysctls, zram, ntsync | d4080 |
 | `system/gaming/starcitizen.nix` | RSI launcher via nix-citizen, input/cache tweaks | d4080 |
 | `system/nvidia.nix` / `nvidiaLegacy.nix` | NVIDIA drivers (current / Pascal-era) | d4080 / thoth, rama |
+| `system/aurora.nix` | Aurora Linux's kernel, graphics, audio, boot files and binary cache for Apple Silicon | m4pro |
+| `system/openrouter.nix` | OpenRouter API key from sops | t14, m4pro, thoth |
 | `system/laptop.nix` | Power management, backlight | t14 |
-| `system/sops.nix` | sops-nix, decrypts `secrets/<host>.yaml` | t14, d4080, rama, thoth |
+| `system/sops.nix` | sops-nix, decrypts `secrets/<host>.yaml` | t14, m4pro, d4080, rama, thoth |
 | `system/mtp.nix` | MTP device access | thoth |
 | `system/claudebox.nix` | microVMs where Claude runs isolated (internet + home DNS only), one per `claudebox.boxes.<name>`, sharing a CPU/RAM pool and optionally the GPU (virgl); setup steps in the file | thoth |
-| `home/protondrive.nix` | Mounts Proton Drive at `~/ProtonDrive` with rclone (needs sops secrets, below) | t14 |
+| `home/protondrive.nix` | Mounts Proton Drive at `~/ProtonDrive` with rclone (needs sops secrets, below) | t14, m4pro |
 | `home/helium.nix`, `home/discord.nix`, `home/games/*` | Helium browser, Discord (Vencord), Prism Launcher, chess-tui | various |
 | `home/nightlight.nix`, `home/idleSuspend.nix`, `home/joystickIdleInhibit.nix` | Bar night-light toggle, idle screen-off then sleep (battery-only on laptops), no blanking while a gamepad/HOTAS is in use | various |
-| `home/tradingview.nix`, `home/vnc.nix`, `home/dunst.nix` | TradingView, VNC client, notifications | t14 |
+| `home/tradingview.nix` | TradingView | t14 |
+| `home/vnc.nix`, `home/dunst.nix` | VNC client, notifications | t14, m4pro |
 | `home/work` | PHP 8.5 (redis), Node 24, TypeScript, .NET 10, 1Password/AWS CLIs, caddy, PowerShell, work git email, pickers for Thea's PRs and issues | thea |
 | `home/go.nix` | delve and golangci-lint | m4pro |
 | `system/darwin/microsoft365.nix`, `zen.nix` | Teams and OneDrive casks, the Zen browser | thea |

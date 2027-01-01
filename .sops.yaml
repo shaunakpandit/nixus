@@ -14,6 +14,10 @@ creation_rules:
     key_groups:
       - age:
           - *void
+  - path_regex: secrets/m4pro\.yaml$
+    key_groups:
+      - age:
+          - *void
   # void too, so t14 can edit it.
   - path_regex: secrets/d4080\.yaml$
     key_groups:

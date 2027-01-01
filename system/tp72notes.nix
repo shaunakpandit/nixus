@@ -13,15 +13,9 @@ let
 in
 {
   imports = [
-    ./sops.nix
+    ./openrouter.nix
     "${src}/nix/module.nix"
   ];
-
-  # Linked to where tp72notes looks for it.
-  sops.secrets.openrouter_api_key = {
-    owner = config.var.username;
-    path = "/home/${config.var.username}/.config/openrouter/api_key";
-  };
 
   services.tp72notes = {
     enable = true;

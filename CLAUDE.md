@@ -8,6 +8,7 @@ A NixOS flake (nixos-unstable + home-manager, nix-darwin for the Macs) for six m
 | `d4080` | `void`    | NVIDIA desktop: CachyOS kernel, mango WM, gaming, Star Citizen           |
 | `thea`  | `shaunakpandit` | Work MacBook Pro (nix-darwin): AeroSpace, Homebrew casks, dev databases |
 | `m4pro` | `shaunak` | Personal MacBook Pro (nix-darwin): Go, AeroSpace, LibreWolf, Rex, MySQL, Docker |
+| `m4pro` | `void`    | The same MacBook's Linux side, in `hosts/m4pro-nixos` (Aurora, aarch64): mango WM, Steam, sops |
 | `thoth` | `hugh`    | Headless server, legacy NVIDIA: most containers, claudebox microVM       |
 | `rama`  | `icarus`  | Headless server: pihole, unbound, glance agent                           |
 
@@ -31,8 +32,9 @@ Prefer enforcement over prose: when a mistake happens twice, turn it into a chec
 | Host values (`config.var.*`) exist and have the right type | option types in `var.nix` |
 | Every theme has exactly one dark/light partner in `themes/pairs.nix` | assertion in `home/themeToggle.nix` |
 | Rex's `init.lua` (`home/rex.nix`) loads without Lua or binding errors | `checks.rex-config` (`rex config check`) |
-| A Home Manager `onChange` hook never starts a program; it acts only on what already runs (Rex: `--autostart=false`) | `checks.hooks-start-nothing` (Linux homes, claudebox included) |
+| A Home Manager `onChange` hook never starts a program; it acts only on what already runs (Rex: `--autostart=false`) | `checks.hooks-start-nothing` (x86 Linux homes, claudebox included) |
 | No activation, history rewrites, or force pushes, whatever the permission policy | deny list in `home/shell/claudeCodeHost.nix`, imported by every policy (`claudeCode.nix`, `claudeUnbound.nix`) |
+| Aurora hosts (`system/aurora.nix`) use Aurora's nixpkgs, not ours, or the kernel and Mesa build from source | `mkHostFrom` in `flake.nix` |
 | No lock bumps | permission deny list in `home/shell/claudeCode.nix` |
 | Everything declarative; no imperative fixes | this file |
 | Don't touch `hardware-configuration.nix`, `stateVersion`, or `flake.lock` | this file |
@@ -61,12 +63,12 @@ Three layers, each importing only the one below:
 
 ```
 hosts/<host>/           configuration.nix, home.nix, variables.nix, hardware-configuration.nix (not on a Mac)
-system|home/profiles/   base, desktop, server, mac: the shared baseline for a kind of machine
+system|home/profiles/   base, desktop, laptop, server, mac: the shared baseline for a kind of machine
 system/ home/ containers/   features: one service or tool per file
 ```
 
 - **Hosts** import exactly one system profile and one home profile, plus extra features, and hold only what is unique to the machine (kernel, firewall ports, ssh keys, secrets, `stateVersion`). Two hosts carrying the same lines means it belongs in a profile or feature.
-- **Profiles**: `base` (every NixOS host) → `desktop` (t14, d4080); `base` → `server` (thoth, rama); `mac` (thea, m4pro, nix-darwin). On the home side, `mac` imports `base`, so `home/profiles/base.nix` must stay portable (no wayland, systemd user services, or Linux-only packages); guard a Linux-only line in a shared module with `lib.mkIf pkgs.stdenv.hostPlatform.isLinux`. Packages every host wants go in `system/cli.nix`.
+- **Profiles**: `base` (every NixOS host) → `desktop` (d4080) → `laptop` (t14, m4pro on Linux); `base` → `server` (thoth, rama); `mac` (thea, m4pro on macOS, nix-darwin). On the home side, `mac` imports `base`, so `home/profiles/base.nix` must stay portable (no wayland, systemd user services, or Linux-only packages); guard a Linux-only line in a shared module with `lib.mkIf pkgs.stdenv.hostPlatform.isLinux`. Packages every host wants go in `system/cli.nix`.
 - **Features** are switched on by importing them, never by enable-flags. A feature imports its own flake module (`system/mango.nix` imports `inputs.mangowm.nixosModules.mango`), so `flake.nix` never learns which host uses what. A rule a feature depends on lives in that feature as an `assertion`.
 - `var.nix` declares the typed `config.var.*` options and their defaults; both base profiles import it. A host's `variables.nix` only sets values (`hostname`, `username`, and any non-defaults) and is imported by both `configuration.nix` and `home.nix`. `homelab.nix` is the one list of LAN addresses, exposed as `config.var.homelab.<name>`; a server needs its own entry (tailscale advertises it).
 - Lists such as `extraGroups` and `systemPackages` merge: add to them, don't redefine them.
