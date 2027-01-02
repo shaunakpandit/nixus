@@ -190,6 +190,7 @@ A host imports one system profile and one home profile; each profile imports the
 | `home/protondrive.nix` | Mounts Proton Drive at `~/ProtonDrive` with rclone (needs sops secrets, below) | t14, m4pro |
 | `home/helium.nix`, `home/discord.nix`, `home/games/*` | Helium browser, Discord (Vencord), Prism Launcher, chess-tui | various |
 | `home/nightlight.nix`, `home/idleSuspend.nix`, `home/joystickIdleInhibit.nix` | Bar night-light toggle, idle screen-off then sleep (battery-only on laptops), no blanking while a gamepad/HOTAS is in use | various |
+| `home/claudebrowser.nix` | Lets Claude Code drive the running LibreWolf with `lw`, through the [claudebrowser](https://github.com/shaunakpandit/claudebrowser) extension | d4080 |
 | `home/isle.nix` | [Isle](https://github.com/kebabzter/isle), ported to mango: bar, launcher, clipboard, audio mixer, timer, notifications and lock screen, in place of mangobar and dunst | m4pro |
 | `home/tradingview.nix` | TradingView | t14 |
 | `home/vnc.nix`, `home/dunst.nix` | VNC client, notifications | t14, m4pro |
