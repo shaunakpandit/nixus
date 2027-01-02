@@ -9,8 +9,8 @@
 let
   c = config.lib.stylix.colors;
   inherit (config.var) opacity;
-  inherit (config.lib.menu) ask;
-  noctalia = config.programs.noctalia.enable;
+  # home/isle.nix brings its own launcher and clipboard keys.
+  isle = config.systemd.user.services ? isle;
   blurred =
     if
       lib.any (value: value < 1) [
@@ -122,17 +122,15 @@ in
         "SUPER,f,togglemaximizescreen"
         "SUPER,t,togglefloating"
         "SUPER+SHIFT,t,centerwin"
-
-        "SUPER,SPACE,spawn,${if noctalia then "noctalia msg panel-toggle launcher" else "fuzzel"}"
-        (
-          if noctalia then
-            "SUPER+SHIFT,c,spawn,noctalia msg panel-toggle clipboard"
-          else
-            "SUPER+SHIFT,c,spawn_shell,cliphist list | fuzzel -d --prompt=\"copy: \" | cliphist decode | wl-copy"
-        )
-        "SUPER+SHIFT,w,spawn_shell,${ask "google: "} | xargs -I {} xdg-open \"https://google.com/search?q={}\""
-        "SUPER+SHIFT,r,spawn_shell,${ask "homemanager: "} | xargs -I {} xdg-open \"https://home-manager-options.extranix.com/?query={}&release=master\""
-        "SUPER+SHIFT,e,spawn_shell,${ask "nix: "} | xargs -I {} xdg-open \"https://search.nixos.org/options?channel=unstable&query={}\""
+      ]
+      ++ lib.optionals (!isle) [
+        "SUPER,SPACE,spawn,fuzzel"
+        "SUPER+SHIFT,c,spawn_shell,cliphist list | fuzzel -d --prompt=\"copy: \" | cliphist decode | wl-copy"
+      ]
+      ++ [
+        "SUPER+SHIFT,w,spawn_shell,fuzzel -d --lines=0 --prompt=\"google: \" | xargs -I {} xdg-open \"https://google.com/search?q={}\""
+        "SUPER+SHIFT,r,spawn_shell,fuzzel -d --lines=0 --prompt=\"homemanager: \" | xargs -I {} xdg-open \"https://home-manager-options.extranix.com/?query={}&release=master\""
+        "SUPER+SHIFT,e,spawn_shell,fuzzel -d --lines=0 --prompt=\"nix: \" | xargs -I {} xdg-open \"https://search.nixos.org/options?channel=unstable&query={}\""
 
         "SUPER,Return,spawn,ghostty"
         "SUPER,b,spawn,librewolf"
@@ -163,10 +161,6 @@ in
         "SUPER,slash,toggle_named_scratchpad,none,yazi-scratch,ghostty --title=yazi-scratch -e yazi"
         "SUPER,p,toggle_named_scratchpad,none,cliamp-scratch,ghostty --title=cliamp-scratch -e cliamp"
         "SUPER,n,toggle_named_scratchpad,none,notes-scratch,ghostty --title=notes-scratch -e sh -lc 'tmux new-session -A -s notes -c \"$HOME/notes\" nvim'"
-      ]
-      ++ lib.optionals noctalia [
-        "SUPER,s,spawn,noctalia msg panel-toggle control-center"
-        "SUPER,a,spawn,noctalia msg panel-toggle control-center audio"
       ];
       # On release, so key repeat can't queue a second sleep for the moment it wakes (see assertions).
       # With sleepAfterScreenOff, SIGUSR1 makes swayidle go idle now: screens off and the sleep timer
@@ -249,8 +243,6 @@ in
       animation_curve = {
         open = "0.175, 0.885, 0.2, 1.215";
       };
-      # Noctalia animates its own panels; mango's layer animations on top tear them.
-      layer_animations = lib.mkIf noctalia 0;
 
       # see https://mangowm.github.io/docs/configuration/miscellaneous#system--hardware
       # ignore scale in games
@@ -289,7 +281,7 @@ in
       ];
     };
 
-    autostart_sh = lib.mkIf (!noctalia) ''
+    autostart_sh = ''
       wl-paste --type text --watch cliphist store &
     '';
   };

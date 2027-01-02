@@ -1,0 +1,2440 @@
+diff --git a/contrib/config.toml b/contrib/config.toml
+index cbe4b6f..97a45c9 100644
+--- a/contrib/config.toml
++++ b/contrib/config.toml
+@@ -17,6 +17,12 @@
+ # false hides the line with the workspaces and the time at the top edge, so that
+ # nothing shows until you call isle. The pointer at the top edge still opens it.
+ #line = true
++# left puts the line and the bar at the left end of the top edge, and opens the
++# launcher and the panel in the middle of the screen. centre has all at the top.
++#align = "centre"
++# true adds the load of the processor, the memory in use and the timer to the line
++# and the bar.
++#readings = false
+ # isle asks GitHub once a day whether there is a newer version, and tells you.
+ # It never installs one by itself. false turns that off.
+ #updates = true
+diff --git a/src/config.rs b/src/config.rs
+index c9edf1f..4256b48 100644
+--- a/src/config.rs
++++ b/src/config.rs
+@@ -58,6 +58,10 @@ pub struct Config {
+     pub top: i32,
+     /// The line at the top edge while the island is away.
+     pub line: bool,
++    /// Where the line is, and the bar that comes out of it.
++    pub align: Align,
++    /// Show the load, the memory and the timer on the line and the bar.
++    pub readings: bool,
+     /// Ask GitHub once a day whether there is a newer version, and tell.
+     pub updates: bool,
+     /// Close the island after this many seconds without a key or the pointer. 0
+@@ -106,6 +110,18 @@ pub struct Config {
+     pub home: PathBuf,
+ }
+ 
++/// At which part of the top edge isle is.
++#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize)]
++#[serde(rename_all = "lowercase")]
++pub enum Align {
++    #[default]
++    #[serde(alias = "center")]
++    Centre,
++    /// For screens with a notch of their own. What takes the keyboard opens in
++    /// the middle of the screen.
++    Left,
++}
++
+ /// What a shortcut can do.
+ #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+ pub enum Bound {
+@@ -251,6 +267,8 @@ impl Default for Config {
+             edge_width: 480,
+             top: 10,
+             line: true,
++            align: Align::default(),
++            readings: false,
+             updates: true,
+             idle: 5.0,
+             tabs: Slide::ALL.into(),
+diff --git a/src/launch/commands.rs b/src/launch/commands.rs
+index 2ac58a0..4c27d00 100644
+--- a/src/launch/commands.rs
++++ b/src/launch/commands.rs
+@@ -5,6 +5,7 @@ use std::collections::BTreeMap;
+ use serde::Deserialize;
+ 
+ use super::{Entry, Target, run::this};
++use crate::sources::hyprland;
+ 
+ /// These take a second key press, also with a line from the settings.
+ const ASK: [&str; 3] = ["restart", "shut down", "log out"];
+@@ -19,7 +20,6 @@ pub fn commands(own: &BTreeMap<String, String>) -> Vec<Entry> {
+         |title: &str, line: &str| Target::Command { line: line.into(), ask: ASK.contains(&title) };
+     let settings = &format!("{isle} settings");
+     let update = &format!("{isle} update");
+-    let exit = vec!["dispatch hl.dsp.exit()".into(), "dispatch exit".into()];
+     let built_in = [
+         ("lock", "the screen", "", shell("lock", lock)),
+         ("sleep", "and lock", "suspend", shell("sleep", sleep)),
+@@ -32,7 +32,7 @@ pub fn commands(own: &BTreeMap<String, String>) -> Vec<Entry> {
+         ),
+         ("settings", "of isle", "isle config preferences", shell("settings", settings)),
+         ("update", "isle", "upgrade version", shell("update", update)),
+-        ("log out", "of Hyprland", "exit quit leave", Target::Hyprland(exit)),
++        ("log out", "of this session", "exit quit leave", Target::Hyprland(hyprland::exit())),
+     ];
+     let entry = |title: &str, detail: &str, keywords: &str, target| Entry {
+         key: format!("command:{title}"),
+diff --git a/src/line.rs b/src/line.rs
+index 7e1fcfc..86da6c0 100644
+--- a/src/line.rs
++++ b/src/line.rs
+@@ -7,6 +7,39 @@ use crate::{
+     state::Hypr,
+ };
+ 
++/// What stays where it is, in pixels, while the width of something changes.
++#[derive(Clone, Copy, Debug, PartialEq)]
++pub enum Place {
++    Centre(i32),
++    Left(i32),
++}
++
++impl Place {
++    /// The left edge of something this wide.
++    pub fn left(self, width: i32) -> i32 {
++        match self {
++            Place::Centre(centre) => centre - width / 2,
++            Place::Left(left) => left,
++        }
++    }
++}
++
++/// A reading between the segments and the time.
++#[derive(Clone, Debug, PartialEq)]
++pub struct Reading {
++    pub label: &'static str,
++    pub value: String,
++    /// It wants attention.
++    pub calls: bool,
++}
++
++impl Reading {
++    /// In characters, which are all as wide as a digit.
++    fn len(&self) -> usize {
++        self.label.len() + 1 + self.value.len()
++    }
++}
++
+ pub const HEIGHT: i32 = 16;
+ /// Radius of the corners at the bottom.
+ const CORNER: f32 = 4.0;
+@@ -45,6 +78,7 @@ pub struct Line {
+     /// Whether the keyboard is on this monitor.
+     focused: bool,
+     pub time: String,
++    readings: Vec<Reading>,
+     /// Width of each character of the time.
+     digit: i32,
+     /// How many pixels a length of 1 has on this monitor.
+@@ -53,8 +87,8 @@ pub struct Line {
+ 
+ impl Default for Line {
+     fn default() -> Self {
+-        let (segments, time) = (Vec::new(), String::new());
+-        Line { segments, focused: false, time, digit: 0, scale: 1.0 }
++        let (segments, time, readings) = (Vec::new(), String::new(), Vec::new());
++        Line { segments, focused: false, time, readings, digit: 0, scale: 1.0 }
+     }
+ }
+ 
+@@ -78,6 +112,11 @@ impl Line {
+         Line { time, digit: fonts.digit(fonts.small()), scale, ..self }
+     }
+ 
++    /// With these before the time.
++    pub fn with(self, readings: Vec<Reading>) -> Line {
++        Line { readings, ..self }
++    }
++
+     /// Nothing, on a monitor of this scale.
+     pub fn none(scale: f32) -> Line {
+         Line { scale, ..Line::default() }
+@@ -99,24 +138,36 @@ impl Line {
+ 
+     /// The box that holds it. Without a line, the island comes straight out of
+     /// the edge of the screen.
+-    pub fn rect(&self, centre: i32) -> Rect {
++    pub fn rect(&self, place: Place) -> Rect {
++        let (w, h) = self.size();
++        Rect::new(place.left(w), 0, w, h)
++    }
++
++    pub fn size(&self) -> (i32, i32) {
+         if self.segments.is_empty() {
+-            let wide = self.px(NONE);
+-            return Rect::new(centre - wide / 2, 0, wide, 0);
++            return (self.px(NONE), 0);
+         }
+-        let gaps = (self.segments.len() as i32 - 1) * self.px(GAP);
+-        let segments = self.segments.iter().map(|s| self.px(s.width())).sum::<i32>() + gaps;
+         let time = self.time.len() as i32 * self.digit;
+-        let w = segments + if time > 0 { self.px(APART) + time } else { 0 } + 2 * self.px(PAD);
+-        Rect::new(centre - w / 2, 0, w, self.px(HEIGHT))
++        let time = if time > 0 { self.px(APART) + time } else { 0 };
++        let readings = self.readings.iter().map(|r| self.px(APART) + self.width(r)).sum::<i32>();
++        (self.segments_width() + readings + time + 2 * self.px(PAD), self.px(HEIGHT))
++    }
++
++    fn width(&self, reading: &Reading) -> i32 {
++        reading.len() as i32 * self.digit
++    }
++
++    fn segments_width(&self) -> i32 {
++        let gaps = (self.segments.len() as i32 - 1) * self.px(GAP);
++        self.segments.iter().map(|s| self.px(s.width())).sum::<i32>() + gaps
+     }
+ 
+     /// Where the segments are, and their colours.
+-    pub fn segments(&self, centre: i32, t: &Theme) -> Vec<(Rect, Rgb)> {
+-        let mut x = self.rect(centre).x + self.px(PAD);
++    pub fn segments(&self, place: Place, t: &Theme) -> Vec<(Rect, Rgb)> {
++        let mut x = self.rect(place).x + self.px(PAD);
+         let thick = self.px(THICK);
+         let top = (self.px(HEIGHT) - thick) / 2;
+-        let place = |segment: &Segment| {
++        let segment = |segment: &Segment| {
+             let color = match segment {
+                 Segment::Calls => t.clay,
+                 // All of it is quieter on a monitor without the keyboard.
+@@ -129,12 +180,12 @@ impl Line {
+             x += r.w + self.px(GAP);
+             (r, color)
+         };
+-        self.segments.iter().map(place).collect()
++        self.segments.iter().map(segment).collect()
+     }
+ 
+     /// Where the character of the time with this number starts.
+-    pub fn time_at(&self, centre: i32, number: usize) -> i32 {
+-        let r = self.rect(centre);
++    pub fn time_at(&self, place: Place, number: usize) -> i32 {
++        let r = self.rect(place);
+         r.x + r.w - self.px(PAD) - (self.time.len() as i32 - number as i32) * self.digit
+     }
+ 
+@@ -142,26 +193,56 @@ impl Line {
+         if self.focused { t.bright } else { t.dim }
+     }
+ 
++    /// Draw the readings, this far into the background.
++    pub fn draw_readings(
++        &self,
++        canvas: &mut Canvas,
++        fonts: &mut Fonts,
++        (left, middle): (i32, f32),
++        t: &Theme,
++        faded: f32,
++    ) {
++        if self.segments.is_empty() {
++            return;
++        }
++        let mut x = left + self.px(PAD) + self.segments_width();
++        for reading in &self.readings {
++            x += self.px(APART);
++            let value = match reading.calls {
++                true => t.clay,
++                false if self.focused => t.text,
++                false => t.dim,
++            };
++            let label = reading.label.len() + 1;
++            for (text, from, color) in [(reading.label, 0, t.dim), (&reading.value, label, value)] {
++                let at = |number| x + (from + number) as i32 * self.digit;
++                fonts.time(canvas, text, fonts.small(), at, middle, color.mix(t.base, faded));
++            }
++            x += self.width(reading);
++        }
++    }
++
+     /// Whether the segment for this workspace, counted from the left, is the one
+     /// on screen.
+     pub fn is_shown(&self, at: usize) -> bool {
+         self.segments.get(at) == Some(&Segment::Shown)
+     }
+ 
+-    pub fn draw(&self, canvas: &mut Canvas, fonts: &mut Fonts, width: i32, t: &Theme) {
+-        self.draw_bare(canvas, width, t);
++    pub fn draw(&self, canvas: &mut Canvas, fonts: &mut Fonts, place: Place, t: &Theme) {
++        self.draw_bare(canvas, place, t);
+         if !self.segments.is_empty() {
+-            let (at, size) = (|i| self.time_at(width / 2, i), fonts.small());
++            let (at, size) = (|i| self.time_at(place, i), fonts.small());
++            self.draw_readings(canvas, fonts, (self.rect(place).x, self.middle()), t, 0.0);
+             fonts.time(canvas, &self.time, size, at, self.middle(), self.time_color(t));
+         }
+     }
+ 
+-    /// The same, with an empty place for the time.
+-    pub fn draw_bare(&self, canvas: &mut Canvas, width: i32, t: &Theme) {
++    /// The same, with an empty place for the time and the readings.
++    pub fn draw_bare(&self, canvas: &mut Canvas, place: Place, t: &Theme) {
+         canvas.clear();
+-        let all = self.rect(width / 2);
++        let all = self.rect(place);
+         canvas.fill(all, t.base);
+-        for (r, color) in self.segments(width / 2, t) {
++        for (r, color) in self.segments(place, t) {
+             canvas.fill(r, color);
+         }
+         canvas.cut(&Rounded::uneven(all, 0.0, self.corner()));
+diff --git a/src/lock/dots.rs b/src/lock/dots.rs
+index 42f6401..8e0ad5f 100644
+--- a/src/lock/dots.rs
++++ b/src/lock/dots.rs
+@@ -1,7 +1,7 @@
+ //! The clock on its way from the line to the middle of the screen.
+ 
+ use crate::{
+-    line::Line,
++    line::{Line, Place},
+     render::{Canvas, Fonts, Rect, Theme, scene::lit},
+ };
+ 
+@@ -66,14 +66,15 @@ impl Clock<'_> {
+                 ends.push(x);
+                 x += (columns(c) as f32 + GAP - 1.0) * large;
+             }
+-            let at = |i| go(self.line.time_at(w / 2, i) as f32, ends[i]).round() as i32;
++            let at =
++                |i| go(self.line.time_at(Place::Centre(w / 2), i) as f32, ends[i]).round() as i32;
+             fonts.time(canvas, self.time, fonts.small(), at, middle, color);
+         } else {
+             let pitch = go(tiny, large);
+             let top = middle - ((DIGIT.1 - 1) as f32 / 2.0) * pitch;
+             let mut end = (w as f32 - wide) / 2.0;
+             for (i, c) in self.time.chars().enumerate() {
+-                let start = self.line.time_at(w / 2, i) as f32 + 0.5 * scale;
++                let start = self.line.time_at(Place::Centre(w / 2), i) as f32 + 0.5 * scale;
+                 // The colon is narrow, but it has a whole cell in the line.
+                 let start = start + if c == ':' { 2.0 * tiny } else { 0.0 };
+                 let left = go(start, end) + RADIUS * pitch;
+@@ -91,7 +92,10 @@ impl Clock<'_> {
+         }
+         // With some room for the characters on the way.
+         let room = (3.0 * scale).ceil() as i32;
+-        let (a, b) = (self.line.time_at(w / 2, 0), self.line.time_at(w / 2, self.time.len()));
++        let (a, b) = (
++            self.line.time_at(Place::Centre(w / 2), 0),
++            self.line.time_at(Place::Centre(w / 2), self.time.len()),
++        );
+         let left = go(a as f32, (w as f32 - wide) / 2.0) as i32 - room;
+         let right = go(b as f32, (w as f32 + wide) / 2.0) as i32 + room + 1;
+         let half = go(8.0 * scale, large * DIGIT.1 as f32 / 2.0) as i32 + room;
+diff --git a/src/lock/screen.rs b/src/lock/screen.rs
+index 4002d94..1c60465 100644
+--- a/src/lock/screen.rs
++++ b/src/lock/screen.rs
+@@ -67,7 +67,7 @@ use super::{
+ use crate::{
+     anim::Spring,
+     config::Config,
+-    line::{self, Line},
++    line::{self, Line, Place},
+     motion::{GROWN, Motion},
+     render::{
+         Canvas, Fonts, Rect, Scene,
+@@ -424,7 +424,7 @@ impl Screen {
+     fn line_on(&self, monitor: &str) -> (Line, bool) {
+         let line = Line::new(&self.hypr, monitor).at(time_now(&self.config), &self.fonts);
+         let full = self.hypr.monitors.iter().any(|m| m.name == monitor && m.fullscreen);
+-        let lined = self.config.line && !full && line.rect(0).h > 0;
++        let lined = self.config.line && !full && line.size().1 > 0;
+         (line, lined)
+     }
+ 
+@@ -439,14 +439,16 @@ impl Screen {
+         let Shot::Done(before) = &mut pane.before else { return };
+         let top = &mut before[..(w * h * 4) as usize];
+         let mut drawn = vec![0; top.len()];
+-        pane.line.draw(&mut Canvas::new(&mut drawn, w, h), &mut self.fonts, w, &self.config.colors);
++        let place = Place::Centre(w / 2);
++        let canvas = &mut Canvas::new(&mut drawn, w, h);
++        pane.line.draw(canvas, &mut self.fonts, place, &self.config.colors);
+         let same = |(a, b): (&[u8], &[u8])| {
+             b[3] < 255 || a[..3].iter().zip(b).all(|(a, b)| a.abs_diff(*b) < 6)
+         };
+         pane.lined =
+-            pane.line.rect(0).h > 0 && top.chunks_exact(4).zip(drawn.chunks_exact(4)).all(same);
++            pane.line.size().1 > 0 && top.chunks_exact(4).zip(drawn.chunks_exact(4)).all(same);
+         if pane.lined {
+-            let at = |number| pane.line.time_at(w / 2, number);
++            let at = |number| pane.line.time_at(place, number);
+             let (from, to) = (at(0), at(pane.line.time.len()));
+             Canvas::new(top, w, h).fill(Rect::new(from, 0, to - from, h), self.config.colors.base);
+         }
+@@ -510,7 +512,7 @@ impl Screen {
+                     pane.motion.open(frame, pane.scale.up(self.config.top), now);
+                 }
+                 // The content stays while it shrinks.
+-                None => pane.motion.close(&Line::none(pane.scale.share()), now),
++                None => pane.motion.close(&Line::none(pane.scale.share()), 0, now),
+             }
+         }
+     }
+@@ -785,9 +787,14 @@ impl Screen {
+             backdrop::thin(data, share);
+             if pane.lined {
+                 // Its time is on the way back, so nobody should see it there yet.
+-                let r = pane.line.rect(w / 2);
++                let place = Place::Centre(w / 2);
++                let r = pane.line.rect(place);
+                 let mut bare = vec![0; (w * r.h * 4) as usize];
+-                pane.line.draw_bare(&mut Canvas::new(&mut bare, w, r.h), w, &self.config.colors);
++                pane.line.draw_bare(
++                    &mut Canvas::new(&mut bare, w, r.h),
++                    place,
++                    &self.config.colors,
++                );
+                 backdrop::uncover(data, &bare, &pane.back, share);
+             }
+         } else if !fading {
+@@ -809,7 +816,7 @@ impl Screen {
+                 scene: &pane.scene,
+                 theme: &self.config.colors,
+                 frame: pane.motion.frame(),
+-                centre: iw / 2,
++                place: Place::Centre(iw / 2),
+                 top: pane.motion.top.px(),
+                 shift: pane.motion.shift.px(),
+                 reveal: 1.0,
+@@ -934,7 +941,7 @@ impl OutputHandler for Screen {
+             line: Line::default(),
+             lined: false,
+             way,
+-            motion: Motion::closed(&Line::none(scale.share()), now),
++            motion: Motion::closed(&Line::none(scale.share()), 0, now),
+             scene: Scene::default(),
+             stepped: now,
+             painted: Vec::new(),
+diff --git a/src/main.rs b/src/main.rs
+index 8b42f9c..247ebd9 100644
+--- a/src/main.rs
++++ b/src/main.rs
+@@ -79,6 +79,8 @@ Without a command, isle runs the island. Commands talk to the running one:
+   update   install the newest version, if there is one
+   settings open the settings in your editor. They apply when you save
+   config   print all settings with their defaults
++  config check
++           say what is wrong with yours
+   lock [--now]
+            lock the screen, and return when nothing can be seen any more. With
+            --now it does not move, as right before the computer sleeps
+@@ -146,6 +148,14 @@ fn run(args: &[&str]) -> Result<()> {
+             print!("{}", config::EXAMPLE);
+             Ok(())
+         }
++        ["config", "check"] => {
++            let (_, problems) = Config::load();
++            problems.iter().for_each(|p| eprintln!("isle: {p}"));
++            match problems.len() {
++                0 => Ok(()),
++                left_out => bail!("{left_out} lines of the settings make no sense"),
++            }
++        }
+         ["settings"] => settings::edit(),
+         ["restart"] => setup::restart(),
+         ["update"] => update::run(false),
+diff --git a/src/motion.rs b/src/motion.rs
+index b228469..a05b636 100644
+--- a/src/motion.rs
++++ b/src/motion.rs
+@@ -6,8 +6,8 @@ use crate::{anim::Spring, line::Line, render::Frame};
+ 
+ /// The line that the island grows out of and shrinks back into, as a box.
+ fn closed_frame(line: &Line) -> Frame {
+-    let r = line.rect(0);
+-    Frame { w: r.w, h: r.h, inset: 0 }
++    let (w, h) = line.size();
++    Frame { w, h, inset: 0 }
+ }
+ 
+ /// Speed of growing out of the line and back, compared to changes between views.
+@@ -41,12 +41,12 @@ pub struct Motion {
+ }
+ 
+ impl Motion {
+-    pub fn closed(line: &Line, now: Instant) -> Self {
++    pub fn closed(line: &Line, top: i32, now: Instant) -> Self {
+         let f = closed_frame(line);
+         Motion {
+             w: Spring::at(f.w as f32),
+             h: Spring::at(f.h as f32),
+-            top: Spring::at(0.0),
++            top: Spring::at(top as f32),
+             inset: Spring::at(f.inset as f32),
+             grown: Spring::at(0.0),
+             shift: Spring::at(0.0),
+@@ -93,8 +93,8 @@ impl Motion {
+     }
+ 
+     /// Shrink back into the line.
+-    pub fn close(&mut self, line: &Line, now: Instant) {
+-        self.aim(closed_frame(line), 0, 0, now);
++    pub fn close(&mut self, line: &Line, top: i32, now: Instant) {
++        self.aim(closed_frame(line), top, 0, now);
+     }
+ 
+     fn aim(&mut self, frame: Frame, top: i32, grown: i32, now: Instant) {
+diff --git a/src/preview.rs b/src/preview.rs
+index 2d7aab3..325785e 100644
+--- a/src/preview.rs
++++ b/src/preview.rs
+@@ -12,20 +12,21 @@ use jiff::{civil::date, tz::TimeZone};
+ 
+ use crate::{
+     anim::Spring,
+-    config::Config,
++    config::{Align, Config},
+     habits::{Habits, Hours, WeekStart},
+     ical::{Appointment, When},
+     launch::{self, Clips, Entry, History, Launcher, Mode, Window},
+-    line::Line,
++    line::{Line, Place},
+     notes::{Note, Urgency},
+-    render::{Canvas, Fonts, Rgb, scene::Paint},
++    render::{Canvas, Fonts, Rgb, canvas::SHADOW, scene::Paint, text::scaled},
+     state::*,
+     tabs::{self, Trouble},
+     update, views,
+ };
+ 
+-pub const SAMPLES: [&str; 142] = [
++pub const SAMPLES: [&str; 143] = [
+     "bar",
++    "bar-readings",
+     "ws",
+     "ws-many",
+     "ws-call",
+@@ -415,6 +416,11 @@ pub fn sample(name: &str) -> Result<(Model, Ui)> {
+     let mut flash = |m: &Model, f| ui.show_flash(f, m, now);
+     match name {
+         "bar" => ui.command(Command::Peek, &m, now),
++        "bar-readings" => {
++            m.usage = Some(Usage { cpu: Some(0.07), memory: Some(5_600_000) });
++            m.timer = Some(Timer::Running(m.unix + 1499));
++            ui.command(Command::Peek, &m, now);
++        }
+         "bar-vol" => {
+             ui.command(Command::Peek, &m, now);
+             ui.volume_changed(now);
+@@ -927,9 +933,10 @@ fn render(name: &str, at: Option<Duration>, config: &Config, fonts: &mut Fonts)
+     let below = fonts.cell().px(config.top);
+     let mut top = below as f32;
+     let (mut reveal, mut grown) = (1.0, 1.0);
+-    let line = Line::new(&model.hypr, &ui.monitor).at(model.clock(), fonts);
++    let line =
++        Line::new(&model.hypr, &ui.monitor).at(model.clock(), fonts).with(views::readings(&model));
+     if let Some(at) = at {
+-        let start = line.rect(0);
++        let start = line.size();
+         let run = |from: i32, to: i32| {
+             let mut s = Spring::at(from as f32);
+             s.aim(to as f32);
+@@ -938,8 +945,8 @@ fn render(name: &str, at: Option<Duration>, config: &Config, fonts: &mut Fonts)
+         };
+         top = run(0, below) as f32;
+         grown = run(0, crate::motion::GROWN) as f32 / crate::motion::GROWN as f32;
+-        frame.w = run(start.w, frame.w);
+-        frame.h = run(start.h, frame.h);
++        frame.w = run(start.0, frame.w);
++        frame.h = run(start.1, frame.h);
+         if ui.view() != View::Workspaces {
+             reveal = crate::motion::reveal(at);
+         }
+@@ -952,7 +959,7 @@ fn render(name: &str, at: Option<Duration>, config: &Config, fonts: &mut Fonts)
+         scene: &scene,
+         theme: &config.colors,
+         frame,
+-        centre: w / 2,
++        place: place(config, w, scale),
+         top: top as i32,
+         reveal,
+         shift: 0,
+@@ -971,6 +978,14 @@ fn render(name: &str, at: Option<Duration>, config: &Config, fonts: &mut Fonts)
+     Ok(data)
+ }
+ 
++fn place(config: &Config, width: i32, scale: f32) -> Place {
++    match config.align {
++        Align::Centre => Place::Centre(width / 2),
++        // With room for the shadow, which the screen cuts off.
++        Align::Left => Place::Left(scaled(config.top + SHADOW, scale)),
++    }
++}
++
+ /// Put a picture on a stand-in for a window below, to judge contrast against.
+ fn on_window(data: &mut [u8], (w, h): (i32, i32), light: bool) {
+     let darkest = if light { 0xD8 } else { 0x30 };
+@@ -1022,19 +1037,23 @@ mod tests {
+     /// see the moment when that happens.
+     #[test]
+     fn every_view_starts_as_the_line() {
+-        let config = Config::default();
+-        let mut fonts = Fonts::new(&config.font, &config.icon_font, config.font_size);
++        let centred = Config::default();
++        let left = Config { align: Align::Left, ..Config::default() };
++        let mut fonts = Fonts::new(&left.font, &left.icon_font, left.font_size);
+         let scales = [1.0, 1.25, 1.5, 2.0].into_iter().cycle();
+         let all = SAMPLES.iter().zip(scales).chain(SAMPLES.iter().map(|name| (name, 1.0)));
+-        for (name, scale) in all {
++        for ((name, scale), config) in all.flat_map(|one| [(one, &centred), (one, &left)]) {
+             fonts.scale_to(scale);
+             let (w, h) = picture(&fonts);
+             let (model, ui) = sample(name).unwrap();
+-            let line = Line::new(&model.hypr, &ui.monitor).at(model.clock(), &fonts);
++            let line = Line::new(&model.hypr, &ui.monitor)
++                .at(model.clock(), &fonts)
++                .with(views::readings(&model));
++            let place = place(config, w, scale);
+             let mut expected = vec![0; (w * h * 4) as usize];
+-            line.draw(&mut Canvas::new(&mut expected, w, h), &mut fonts, w, &config.colors);
++            line.draw(&mut Canvas::new(&mut expected, w, h), &mut fonts, place, &config.colors);
+             on_window(&mut expected, (w, h), false);
+-            let start = render(name, Some(Duration::ZERO), &config, &mut fonts).unwrap();
++            let start = render(name, Some(Duration::ZERO), config, &mut fonts).unwrap();
+             let wrong = start.iter().zip(&expected).position(|(a, b)| a != b);
+             let wrong = wrong.map(|at| (at as i32 / 4 % w, at as i32 / 4 / w));
+             assert_eq!(wrong, None, "{name} does not start as the line there at {scale}");
+@@ -1111,7 +1130,7 @@ mod tests {
+                     scene: &scene,
+                     theme: &config.colors,
+                     frame: scene.frame_target(fonts.cell()),
+-                    centre: w / 2,
++                    place: Place::Centre(w / 2),
+                     top: 10,
+                     reveal: 1.0,
+                     shift: 0,
+@@ -1137,6 +1156,39 @@ mod tests {
+         assert!(seen > 0);
+     }
+ 
++    /// In the middle of the screen it comes out of nothing, and goes back there.
++    #[test]
++    fn without_a_line_it_shrinks_to_nothing() {
++        let config = Config::default();
++        let mut fonts = Fonts::new(&config.font, &config.icon_font, config.font_size);
++        let (w, h) = picture(&fonts);
++        let (model, ui) = sample("sound").unwrap();
++        let scene = views::scene(&ui, &model, &config.colors);
++        let line = Line::none(1.0);
++        let (wide, high) = line.size();
++        let paint = Paint {
++            scene: &scene,
++            theme: &config.colors,
++            frame: crate::render::Frame { w: wide, h: high, inset: 0 },
++            place: Place::Centre(w / 2),
++            top: h / 2,
++            reveal: 1.0,
++            shift: 0,
++            cursor_on: true,
++            gauges: &[],
++            hinted: 1.0,
++            shine: None,
++            hover: None,
++            radius: config.radius,
++            scale: 1.0,
++            line: &line,
++            grown: 0.0,
++        };
++        let mut data = vec![0; (w * h * 4) as usize];
++        paint.draw(&mut Canvas::new(&mut data, w, h), &mut fonts);
++        assert!(data.iter().all(|byte| *byte == 0));
++    }
++
+     /// Each picture on screen asks for a look at the next one. If that differed
+     /// just because of the time in between, it would never come to rest.
+     #[test]
+diff --git a/src/render/scene.rs b/src/render/scene.rs
+index dbebef9..5a8fc75 100644
+--- a/src/render/scene.rs
++++ b/src/render/scene.rs
+@@ -11,7 +11,7 @@ use super::{
+ };
+ use crate::{
+     gesture::Target,
+-    line::Line,
++    line::{Line, Place},
+     state::{Action, PanelItem},
+ };
+ 
+@@ -385,21 +385,21 @@ impl Scene {
+         }
+     }
+ 
+-    /// Top left corner of the text area for a box centred on `centre`.
+-    fn origin(&self, cell: Cell, centre: i32, top: i32) -> (i32, i32) {
++    /// Top left corner of the text area for a box at this place.
++    fn origin(&self, cell: Cell, place: Place, top: i32) -> (i32, i32) {
+         let target = self.frame_target(cell);
+-        (centre - target.w / 2 + side(cell), top + self.content_top(cell))
++        (place.left(target.w) + side(cell), top + self.content_top(cell))
+     }
+ 
+     /// The hit areas at a pixel position in a settled box, topmost first.
+     fn hits_at(
+         &self,
+         cell: Cell,
+-        centre: i32,
++        place: Place,
+         top: i32,
+         (x, y): (f64, f64),
+     ) -> impl Iterator<Item = &Hit> {
+-        let (ox, oy) = self.origin(cell, centre, top);
++        let (ox, oy) = self.origin(cell, place, top);
+         let mut col = (x as f32 - ox as f32) / cell.w as f32;
+         let mut row = (y as f32 - oy as f32) / cell.h as f32;
+         if self.rows <= 1.0 && self.dots.is_none() {
+@@ -414,23 +414,29 @@ impl Scene {
+     }
+ 
+     /// What a click at a pixel position lands on.
+-    pub fn click_at(&self, cell: Cell, centre: i32, top: i32, at: (f64, f64)) -> Option<&Hit> {
+-        self.hits_at(cell, centre, top, at).find(|h| h.click.is_some())
++    pub fn click_at(&self, cell: Cell, place: Place, top: i32, at: (f64, f64)) -> Option<&Hit> {
++        self.hits_at(cell, place, top, at).find(|h| h.click.is_some())
+     }
+ 
+     /// What the pointer puts the focus on.
+-    pub fn focus_at(&self, cell: Cell, centre: i32, top: i32, at: (f64, f64)) -> Option<PanelItem> {
+-        self.hits_at(cell, centre, top, at).find_map(|h| h.focus)
++    pub fn focus_at(
++        &self,
++        cell: Cell,
++        place: Place,
++        top: i32,
++        at: (f64, f64),
++    ) -> Option<PanelItem> {
++        self.hits_at(cell, place, top, at).find_map(|h| h.focus)
+     }
+ 
+     /// What scrolling at a pixel position acts on.
+-    pub fn scroll_at(&self, cell: Cell, centre: i32, top: i32, at: (f64, f64)) -> Option<Target> {
+-        self.hits_at(cell, centre, top, at).find_map(|h| h.scroll)
++    pub fn scroll_at(&self, cell: Cell, place: Place, top: i32, at: (f64, f64)) -> Option<Target> {
++        self.hits_at(cell, place, top, at).find_map(|h| h.scroll)
+     }
+ 
+     /// Left edge and width of a hit area in pixels, for sliders.
+-    pub fn extent(&self, cell: Cell, centre: i32, hit: &Hit) -> (f64, f64) {
+-        let (ox, _) = self.origin(cell, centre, 0);
++    pub fn extent(&self, cell: Cell, place: Place, hit: &Hit) -> (f64, f64) {
++        let (ox, _) = self.origin(cell, place, 0);
+         (ox as f64 + (hit.col * cell.w as f32) as f64, (hit.width(cell) * cell.w as f32) as f64)
+     }
+ }
+@@ -448,8 +454,8 @@ pub struct Paint<'a> {
+     pub scene: &'a Scene,
+     pub theme: &'a Theme,
+     pub frame: Frame,
+-    /// Horizontal centre and top of the box in pixels.
+-    pub centre: i32,
++    /// Where the box is from side to side, and its top in pixels.
++    pub place: Place,
+     pub top: i32,
+     /// Sideways offset of the content while slides change.
+     pub shift: i32,
+@@ -574,7 +580,7 @@ enum Sweep {
+ 
+ impl Paint<'_> {
+     pub fn rect(&self) -> Rect {
+-        Rect::new(self.centre - self.frame.w / 2, self.top, self.frame.w, self.frame.h)
++        Rect::new(self.place.left(self.frame.w), self.top, self.frame.w, self.frame.h)
+     }
+ 
+     /// All that it draws on, with the shadow.
+@@ -630,8 +636,8 @@ impl Paint<'_> {
+     /// The segments of the line while the box grows. Each opens up into the name
+     /// of its workspace. In other views, they stretch with the box and fade.
+     fn slides(&self, cell: Cell) -> Vec<Slide> {
+-        let line = self.line.segments(self.centre, self.theme);
+-        let (ox, oy) = self.scene.origin(cell, self.centre, self.top);
++        let line = self.line.segments(self.place, self.theme);
++        let (ox, oy) = self.scene.origin(cell, self.place, self.top);
+         let names = |h: &&Hit| matches!(h.click, Some(Action::Workspace(_)));
+         let names: Vec<&Hit> = self.scene.hits.iter().filter(names).collect();
+         let go = |a: i32, b: i32| (a as f32 + (b - a) as f32 * self.grown).round() as i32;
+@@ -639,8 +645,9 @@ impl Paint<'_> {
+         let slide = |(at, (r, color)): (usize, (Rect, Rgb))| {
+             let r = Rect { y: r.y + self.top, ..r };
+             let Some(name) = names.get(at).filter(|_| paired) else {
+-                let stretch = self.frame.w as f32 / self.line.rect(0).w as f32;
+-                let x = |x: i32| self.centre + ((x - self.centre) as f32 * stretch).round() as i32;
++                let (from, to) = (self.line.rect(self.place), self.rect());
++                let stretch = to.w as f32 / from.w as f32;
++                let x = |x: i32| to.x + ((x - from.x) as f32 * stretch).round() as i32;
+                 let (left, right) = (x(r.x), x(r.x + r.w));
+                 let y = r.y + (self.grown * cell.h as f32 / 2.0) as i32;
+                 let color = color.mix(self.theme.base, part(self.grown, 0.1, 0.5));
+@@ -665,7 +672,7 @@ impl Paint<'_> {
+                 // Below the name all the way, as far as the box has room.
+                 let target = self.scene.frame_target(cell).h;
+                 let below = self.frame.h / 2 + to.y - self.top - target / 2;
+-                let room = self.frame.h - (self.line.rect(0).h - (r.y - self.top));
++                let room = self.frame.h - (self.line.size().1 - (r.y - self.top));
+                 rect.y = self.top + below.min(room);
+             }
+             {
+@@ -684,15 +691,16 @@ impl Paint<'_> {
+         }
+         let Some((last, (_, end))) = slides.last().and_then(|s| Some((s, s.name?))) else {
+             // The text keeps its distance from the left side.
+-            let wider = self.scene.frame_target(cell).w - self.line.rect(0).w;
+-            return ((wider as f32 / 2.0 * (1.0 - self.grown)).round() as i32, None);
++            let target = self.place.left(self.scene.frame_target(cell).w);
++            let wider = self.line.rect(self.place).x - target;
++            return ((wider as f32 * (1.0 - self.grown)).round() as i32, None);
+         };
+         let on = |s: &&Slide| s.name.is_some_and(|(from, to)| col >= from && col < to);
+         if let Some(s) = slides.iter().find(on) {
+             return (s.shift, Some(s));
+         }
+         // The time follows the last name.
+-        let (ox, _) = self.scene.origin(cell, self.centre, 0);
++        let (ox, _) = self.scene.origin(cell, self.place, 0);
+         let bare = if self.line.is_shown(slides.len() - 1) { 0 } else { cell.w };
+         let place = ox + (end * cell.w as f32).round() as i32 - bare;
+         (last.rect.x + last.rect.w - place, None)
+@@ -702,9 +710,9 @@ impl Paint<'_> {
+     /// clock of this view, and the clock itself.
+     fn clock(&self, cell: Cell) -> Option<(&Op, impl Fn(usize) -> i32)> {
+         let op = self.scene.ops.iter().find(|op| self.is_time(op))?;
+-        let (ox, _) = self.scene.origin(cell, self.centre, self.top);
++        let (ox, _) = self.scene.origin(cell, self.place, self.top);
+         let at = move |i: usize| {
+-            let from = self.line.time_at(self.centre, i) as f32;
++            let from = self.line.time_at(self.place, i) as f32;
+             let to = ox as f32 + ((op.col() + i as f32) * cell.w as f32).round();
+             (from + (to - from) * self.grown).round() as i32
+         };
+@@ -719,19 +727,29 @@ impl Paint<'_> {
+         if let Some((Op::Text { row, color, .. }, at)) = self.clock(cell) {
+             let go = |a: f32, b: f32| a + (b - a) * self.grown;
+             let size = go(small, fonts.size()).round();
+-            let (_, oy) = self.scene.origin(cell, self.centre, self.top);
++            let (_, oy) = self.scene.origin(cell, self.place, self.top);
+             let to = oy as f32 + row * cell.h as f32 + fonts.middle(fonts.size());
+             let middle = go(self.top as f32 + line.middle(), to);
+             fonts.time(canvas, &line.time, size, at, middle, from.mix(*color, self.grown));
+         } else if self.grown < 0.5 {
+             let color = from.mix(self.theme.base, part(self.grown, 0.1, 0.5));
+-            let wider = (self.frame.w - line.rect(0).w) / 2;
++            let (from, to) = (line.rect(self.place), self.rect());
++            let wider = to.x + to.w - from.x - from.w;
+             let middle = self.top as f32 + line.middle() + self.grown * cell.h as f32 / 2.0;
+-            let at = |i| line.time_at(self.centre, i) + wider;
++            let at = |i| line.time_at(self.place, i) + wider;
+             fonts.time(canvas, &line.time, small, at, middle, color);
+         }
+     }
+ 
++    /// The readings of the line. They stay at the left side and fade.
++    fn readings(&self, canvas: &mut Canvas, fonts: &mut Fonts) {
++        if self.grown < 0.5 {
++            let more = self.grown * fonts.cell().h as f32 / 2.0;
++            let at = (self.rect().x, self.top as f32 + self.line.middle() + more);
++            self.line.draw_readings(canvas, fonts, at, self.theme, part(self.grown, 0.1, 0.5));
++        }
++    }
++
+     fn is_time(&self, op: &Op) -> bool {
+         // Without a line there is no time that could move.
+         let time = Some(&self.line.time).filter(|time| !time.is_empty() && self.grown < 1.0);
+@@ -779,12 +797,12 @@ impl Paint<'_> {
+         let until = self.clock(cell).map_or(inside.x + inside.w, |(_, at)| at(0) - cell.w / 2);
+         let inside = Rect { w: inside.w.min(until - inside.x), ..inside };
+         canvas.set_clip(inside);
+-        let (ox, oy) = self.scene.origin(cell, self.centre, self.top);
++        let (ox, oy) = self.scene.origin(cell, self.place, self.top);
+         let ox = ox + self.shift;
+         let slides = if self.grown < 1.0 { self.slides(cell) } else { Vec::new() };
+         // A single line of text stays in the middle while the box grows.
+         let single = self.scene.rows <= 1.0 && self.scene.title.is_empty();
+-        let higher = self.scene.frame_target(cell).h - self.line.rect(0).h;
++        let higher = self.scene.frame_target(cell).h - self.line.size().1;
+         let rise = if single { higher as f32 / 2.0 * (1.0 - self.grown) } else { 0.0 };
+         let oy = oy - rise.round() as i32;
+         let px = |col: f32| ox + (col * cell.w as f32).round() as i32;
+@@ -1017,6 +1035,7 @@ impl Paint<'_> {
+             let share = 1.0 - part(self.grown, 0.35, 0.85);
+             let slides: Vec<_> = slides.iter().map(|s| (s.rect, s.color)).collect();
+             canvas.veil(outer, t.base, &slides, share);
++            self.readings(canvas, fonts);
+             self.time(canvas, fonts);
+         }
+         let (wide, color) = match (self.scene.border, self.scene.frame) {
+@@ -1044,7 +1063,8 @@ impl Paint<'_> {
+         let Some((lit, count)) = self.scene.dots else { return };
+         let u = |length: i32| cell.px(length);
+         let pitch = 2 * cell.w;
+-        let x = self.centre - count as i32 * cell.w;
++        let r = self.rect();
++        let x = r.x + r.w / 2 - count as i32 * cell.w;
+         let on_line = self.scene.border == Border::Frame;
+         let bottom = line.y + line.h;
+         let y = if on_line { bottom - u(LINE) / 2 - u(2) } else { bottom - u(11) };
+@@ -1213,13 +1233,13 @@ mod tests {
+             scene.slider((0.0, 0.0), 20, (value, t.aqua), None);
+             let frame = scene.frame_target(cell);
+             let (w, h) = (frame.w, frame.h);
+-            let (x, y) = scene.origin(cell, w / 2, 0);
++            let (x, y) = scene.origin(cell, Place::Centre(w / 2), 0);
+             let mut data = vec![0; (w * h * 4) as usize];
+             let paint = Paint {
+                 scene: &scene,
+                 theme: &t,
+                 frame,
+-                centre: w / 2,
++                place: Place::Centre(w / 2),
+                 top: 0,
+                 shift: 0,
+                 reveal: 1.0,
+diff --git a/src/setup/mod.rs b/src/setup/mod.rs
+index 99554b9..446700c 100644
+--- a/src/setup/mod.rs
++++ b/src/setup/mod.rs
+@@ -396,7 +396,7 @@ fn wanted(config: &Config) -> Vec<(Bound, String)> {
+ }
+ 
+ /// A key as Hyprland counts it: the modifiers, and its name.
+-fn parsed(key: &str) -> Option<(u32, String)> {
++pub fn parsed(key: &str) -> Option<(u32, String)> {
+     let mut parts: Vec<&str> = key.split('+').map(str::trim).collect();
+     let name = parts.pop()?.to_lowercase();
+     let mods = parts.iter().map(|m| match m.to_uppercase().as_str() {
+diff --git a/src/shell.rs b/src/shell.rs
+index 7b91999..4358723 100644
+--- a/src/shell.rs
++++ b/src/shell.rs
+@@ -53,16 +53,16 @@ use wayland_client::{
+ };
+ 
+ use crate::{
+-    config::{Config, Problem, history_path, tabs_dir, welcomed_path},
++    config::{Align, Config, Problem, history_path, tabs_dir, welcomed_path},
+     gesture::{Drag, Gesture, Scroll, Target},
+     ipc, keys,
+     launch::{self, Clips, History, Launcher, Mode, Target as Launch},
+-    line::{self, Line},
++    line::{self, Line, Place},
+     motion::{GAUGES, GROWN, Motion, reveal},
+     notes::{self, Note},
+     render::{
+         Canvas, Fonts, Frame, Rect, Scene,
+-        scene::{Around, Hit, Paint, SHINE, shining},
++        scene::{Around, Hit, Paint, SHINE, Style, shining},
+         text::{Cell, scaled},
+     },
+     scale::Scale,
+@@ -167,7 +167,66 @@ impl Drop for Strip {
+     }
+ }
+ 
++/// Where the surface of an island is on its monitor.
++#[derive(Clone, Copy, Debug, PartialEq)]
++enum Spot {
++    /// At the top edge, in the middle of it.
++    Top,
++    /// At the left end of the top edge.
++    Corner,
++    /// In the middle of the screen, without a line that it comes out of.
++    Middle,
++}
++
++impl Spot {
++    fn of(align: Align, modal: bool) -> Spot {
++        match align {
++            Align::Centre => Spot::Top,
++            Align::Left if modal => Spot::Middle,
++            Align::Left => Spot::Corner,
++        }
++    }
++
++    fn anchor(self) -> Anchor {
++        match self {
++            Spot::Top => Anchor::TOP,
++            Spot::Corner => Anchor::TOP | Anchor::LEFT,
++            Spot::Middle => Anchor::empty(),
++        }
++    }
++
++    /// Where the compositor puts a surface of this size on a screen.
++    fn offset(self, screen: (i32, i32), size: (i32, i32)) -> (i32, i32) {
++        let (x, y) = ((screen.0 - size.0) / 2, (screen.1 - size.1) / 2);
++        match self {
++            Spot::Top => (x, 0),
++            Spot::Corner => (0, 0),
++            Spot::Middle => (x, y),
++        }
++    }
++
++    /// Where the box or the line is on a surface this wide. The gap beside it is
++    /// like the one above.
++    fn place(self, width: i32, gap: i32) -> Place {
++        match self {
++            Spot::Corner => Place::Left(gap),
++            Spot::Top | Spot::Middle => Place::Centre(width / 2),
++        }
++    }
++
++    /// The top of a box of this height.
++    fn top(self, surface: i32, height: i32, gap: i32) -> i32 {
++        if self == Spot::Middle { (surface - height) / 2 } else { gap }
++    }
++
++    /// The same for a box that has shrunk to nothing, or to the line.
++    fn closed(self, surface: i32) -> i32 {
++        if self == Spot::Middle { surface / 2 } else { 0 }
++    }
++}
++
+ struct Island {
++    spot: Spot,
+     layer: LayerSurface,
+     viewport: WpViewport,
+     monitor: String,
+@@ -303,6 +362,8 @@ struct App {
+     controls: Controls,
+     /// Reads the load while its slide is open.
+     meter: Option<Meter>,
++    /// The same for the readings that are always there.
++    usage: Option<Meter>,
+     /// The tab of the user on show, when to run its program again, and what came
+     /// of the last time, for each of them.
+     own: Option<&'static str>,
+@@ -423,10 +484,11 @@ pub fn run(config: Config, problems: &[Problem], again: bool) -> Result<()> {
+         qh,
+         conn,
+         handle,
+-        motion: Motion::closed(&Line::default(), started),
++        motion: Motion::closed(&Line::default(), 0, started),
+         fonts,
+         controls: Controls::start(tx, &config, &model.notes)?,
+         meter: None,
++        usage: None,
+         own: None,
+         run_at: None,
+         runs: BTreeMap::new(),
+@@ -501,7 +563,8 @@ impl App {
+         if font {
+             self.fonts = Fonts::new(&new.font, &new.icon_font, new.font_size);
+         }
+-        if font || (old.top, old.edge_width) != (new.top, new.edge_width) {
++        let shape = |c: &Config| (c.top, c.edge_width, c.align);
++        if font || shape(&old) != shape(new) {
+             // All surfaces have another size now.
+             self.ui.close(now);
+             self.change_view(View::Hidden, now);
+@@ -528,6 +591,11 @@ impl App {
+         self.model.habits = self.config.habits();
+         self.ui.presets = timer_presets.clone();
+         self.ui.patience = (*idle > 0.0).then(|| Duration::from_secs_f32(*idle));
++        if !self.config.readings {
++            (self.usage, self.model.usage) = (None, None);
++        } else if self.usage.is_none() {
++            self.usage = Some(self.controls.watch_usage());
++        }
+     }
+ 
+     /// Show what is wrong with the settings, as soon as someone can see it.
+@@ -859,7 +927,10 @@ impl App {
+         let ui = [self.ui.next_deadline(), self.model.next_deadline()].into_iter().flatten().min();
+         let twins = self.twins.iter().filter(|t| t.island.configured);
+         let twins = twins.filter(|t| t.dirty || t.leaving || !t.motion.settled());
+-        let ui = twins.map(|t| t.island.next_frame(now)).chain(ui).min();
++        // The line counts down as well.
++        let counts = matches!(self.model.timer, Some(Timer::Running(_)));
++        let second = (counts && self.model.usage.is_some()).then(|| self.next_second());
++        let ui = twins.map(|t| t.island.next_frame(now)).chain(ui).chain(second).min();
+         let Some(island) = self.island.as_ref().filter(|i| i.configured) else {
+             return ui;
+         };
+@@ -878,19 +949,23 @@ impl App {
+             }
+             _ => {
+                 // The clock, on the next whole second or minute.
+-                let t = &self.model.now;
+-                let into = Duration::from_nanos(t.subsec_nanosecond() as u64);
+-                let mut left = Duration::from_secs(1).saturating_sub(into);
+-                if self.model.timer.is_none() {
+-                    left += Duration::from_secs(59 - (t.second().min(59)) as u64);
+-                }
+-                Some(self.model.instant + left + Duration::from_millis(5))
++                let rest = match self.model.timer {
++                    None => 59 - self.model.now.second().min(59) as u64,
++                    Some(_) => 0,
++                };
++                Some(self.next_second() + Duration::from_secs(rest))
+             }
+         };
+         let shine = self.shine(now).map(|_| now + SHINE);
+         [ui, frame, content, shine, self.run_at].into_iter().flatten().min()
+     }
+ 
++    fn next_second(&self) -> Instant {
++        let into = Duration::from_nanos(self.model.now.subsec_nanosecond() as u64);
++        let left = Duration::from_secs(1).saturating_sub(into);
++        self.model.instant + left + Duration::from_millis(5)
++    }
++
+     fn tick(&mut self, now: Instant) {
+         self.touch_clock(now);
+         self.tick_island(now);
+@@ -947,7 +1022,11 @@ impl App {
+             self.change_help(now);
+             let mut scene = views::scene(&self.ui, &self.model, &self.config.colors);
+             scene.border = self.config.border();
+-            scene.style = self.config.style;
++            scene.style = match self.spot() {
++                // There is no edge to hang from.
++                Spot::Middle => Style::Island,
++                _ => self.config.style,
++            };
+             match scene.shines() {
+                 true => _ = self.shines_at.get_or_insert(now),
+                 false => self.shines_at = None,
+@@ -971,7 +1050,8 @@ impl App {
+                 self.scene = scene;
+                 let frame = self.scene.frame_target(cell);
+                 self.motion.open(frame, self.top(), now);
+-                if gauge_stays && self.motion.is_whole() {
++                let centred = matches!(self.place().1, Place::Centre(_));
++                if gauge_stays && centred && self.motion.is_whole() {
+                     self.motion.ride((frame.w - before.w) as f32);
+                 }
+                 self.dirty = true;
+@@ -981,10 +1061,12 @@ impl App {
+                 // Repaint when the cursor blinks.
+                 self.dirty |= self.cursor_on(now) != self.cursor_on(self.motion.stepped);
+             }
+-        } else if let Some(monitor) = self.island.as_ref().map(|i| i.monitor.clone()) {
++        } else if let Some((monitor, spot)) =
++            self.island.as_ref().map(|i| (i.monitor.clone(), i.spot))
++        {
+             // It may have changed on the way there.
+-            let line = self.line_on(&monitor);
+-            self.motion.close(&line, now);
++            let line = self.line_on(&monitor, spot);
++            self.motion.close(&line, spot.closed(self.size().1), now);
+         }
+         self.sync_modal();
+ 
+@@ -1016,34 +1098,40 @@ impl App {
+         if wanted {
+             for at in 0..self.screens.len() {
+                 let Screen { name, output, .. } = &self.screens[at];
+-                let there = self.twins.iter().any(|t| t.island.monitor == *name);
++                let spot = self.spot();
++                let there =
++                    self.twins.iter().any(|t| t.island.monitor == *name && t.island.spot == spot);
+                 // A film goes on without them.
+                 if there || here.as_ref() == Some(name) || self.model.hypr.fullscreen_on(name) {
+                     continue;
+                 }
+                 let (output, name) = (output.clone(), name.clone());
+-                let (island, line) = (self.surface_on(&output, &name), self.line_on(&name));
++                let island = self.surface_on(&output, &name, spot);
++                let line = self.line_on(&name, spot);
+                 self.twins.push(Twin {
+                     island,
+                     scene: Scene::default(),
+-                    motion: Motion::closed(&line, now),
++                    motion: Motion::closed(&line, spot.closed(0), now),
+                     dirty: true,
+                     leaving: false,
+                 });
+             }
+         }
+ 
+-        let on: Vec<String> = self.twins.iter().map(|t| t.island.monitor.clone()).collect();
+-        let lines: Vec<Line> = on.iter().map(|monitor| self.line_on(monitor)).collect();
++        let on = |t: &Twin| (t.island.monitor.clone(), t.island.spot);
++        let on: Vec<(String, Spot)> = self.twins.iter().map(on).collect();
++        let lines: Vec<Line> = on.iter().map(|(name, spot)| self.line_on(name, *spot)).collect();
++        let current = self.spot();
+         for (twin, line) in self.twins.iter_mut().zip(&lines) {
+             let (scale, size) = (twin.island.scale, twin.island.pixels());
+             self.fonts.scale_to(scale.share());
+             let (cell, top) = (self.fonts.cell(), scale.up(self.config.top));
+-            let covered = self.model.hypr.fullscreen_on(&twin.island.monitor);
++            let (spot, place) = (twin.island.spot, twin.island.spot.place(size.0, top));
++            let covered = self.model.hypr.fullscreen_on(&twin.island.monitor) || spot != current;
+             if !wanted || covered || here.as_ref() == Some(&twin.island.monitor) {
+                 twin.leaving = true;
+                 twin.island.set_keyboard(false);
+-                twin.motion.close(line, now);
++                twin.motion.close(line, spot.closed(size.1), now);
+             } else {
+                 let colors = &self.config.colors;
+                 let mut scene = views::workspaces(&twin.island.monitor, &self.model, colors);
+@@ -1068,7 +1156,7 @@ impl App {
+                 scene: &twin.scene,
+                 theme: &self.config.colors,
+                 frame: twin.motion.frame(),
+-                centre: size.0 / 2,
++                place,
+                 top: twin.motion.top.px(),
+                 shift: 0,
+                 reveal: 1.0,
+@@ -1085,7 +1173,7 @@ impl App {
+             let input = if twin.leaving {
+                 Rect::default()
+             } else {
+-                input_area(twin.scene.frame_target(cell), size.0, top, cell)
++                input_area(twin.scene.frame_target(cell), spot, place, top, cell)
+             };
+             let (buffer, data) =
+                 self.pool.create_buffer(size.0, size.1, size.0 * 4, wl_shm::Format::Argb8888)?;
+@@ -1281,7 +1369,8 @@ impl App {
+                 let wide = scale.width(scale.up(self.config.edge_width as i32), screen.width);
+                 let high = scale.height(scaled(line::HEIGHT, scale.share()));
+                 let size = (wide as u32, high as u32);
+-                let edge = self.strip(screen, size, Anchor::TOP, "isle-edge");
++                let anchor = Spot::of(self.config.align, false).anchor();
++                let edge = self.strip(screen, size, anchor, "isle-edge");
+                 let _ = edge.notice(&self.compositor, size.0 as i32);
+                 edge
+             });
+@@ -1299,8 +1388,11 @@ impl App {
+         let over = self.shown == View::Hidden && self.motion.settled() && !self.dirty;
+         let island = self.island.as_ref().filter(|_| !over);
+         let twins = self.twins.iter().filter(|t| !t.is_over()).map(|t| &t.island);
+-        let drawn = island.into_iter().chain(twins).filter(|i| i.drawn);
++        // In the middle of the screen, it is in nobody's place.
++        let drawn = island.into_iter().chain(twins);
++        let drawn = drawn.filter(|i| i.drawn && i.spot != Spot::Middle);
+         let covered: Vec<&str> = drawn.map(|i| &*i.monitor).collect();
++        let readings = views::readings(&self.model);
+         for screen in &mut self.screens {
+             let Some(edge) = screen.edge.as_mut().filter(|e| e.mapped) else { continue };
+             self.fonts.scale_to(screen.scale.share());
+@@ -1308,18 +1400,19 @@ impl App {
+             let line = match covered {
+                 true => Line::default(),
+                 false if !self.config.line => Line::none(screen.scale.share()),
+-                false => {
+-                    Line::new(&self.model.hypr, &screen.name).at(self.model.clock(), &self.fonts)
+-                }
++                false => Line::new(&self.model.hypr, &screen.name)
++                    .at(self.model.clock(), &self.fonts)
++                    .with(readings.clone()),
+             };
+             let (w, h) = (edge.scale.up(edge.size.0), edge.scale.up(edge.size.1));
++            let place = Spot::of(self.config.align, false).place(w, edge.scale.up(self.config.top));
+             let reach = match covered {
+                 // A notice lets the pointer through to the windows.
+                 true if self.ui.is_ghost() && self.ui.monitor == screen.name => Rect::default(),
+                 // The box may be wider than the bar that came out of it, and the
+                 // pointer at its end must not lose both.
+                 true => edge.reach,
+-                false => edge.scale.around(line.rect(w / 2)),
++                false => edge.scale.around(line.rect(place)),
+             };
+             if reach != edge.reach {
+                 edge.reach = reach;
+@@ -1331,7 +1424,7 @@ impl App {
+             }
+             let (buffer, data) = self.pool.create_buffer(w, h, w * 4, wl_shm::Format::Argb8888)?;
+             let canvas = &mut Canvas::new(data, w, h);
+-            line.draw(canvas, &mut self.fonts, w, &self.config.colors);
++            line.draw(canvas, &mut self.fonts, place, &self.config.colors);
+             let surface = edge.layer.wl_surface();
+             surface.damage_buffer(0, 0, w, h);
+             buffer.attach_to(surface)?;
+@@ -1343,12 +1436,14 @@ impl App {
+     }
+ 
+     fn ensure_island(&mut self, now: Instant) {
+-        if self.island.as_ref().is_some_and(|i| i.monitor == self.ui.monitor) {
++        let spot = self.spot();
++        let there = |i: &Island| i.monitor == self.ui.monitor && i.spot == spot;
++        if self.island.as_ref().is_some_and(there) {
+             return;
+         }
+         self.mouse = None;
+         self.scrims.clear();
+-        let twin = self.twins.iter().position(|t| t.island.monitor == self.ui.monitor);
++        let twin = self.twins.iter().position(|t| there(&t.island));
+         if let (Some(at), Some(island)) = (twin, &mut self.island) {
+             let twin = &mut self.twins[at];
+             std::mem::swap(island, &mut twin.island);
+@@ -1361,7 +1456,7 @@ impl App {
+         }
+         if let Some(island) = self.island.take().filter(|i| i.drawn) {
+             // What is left behind shrinks back there.
+-            let motion = Motion::closed(&Line::default(), now);
++            let motion = Motion::closed(&Line::default(), 0, now);
+             self.twins.push(Twin {
+                 island,
+                 scene: std::mem::take(&mut self.scene),
+@@ -1376,13 +1471,13 @@ impl App {
+             return;
+         };
+         let monitor = self.ui.monitor.clone();
+-        let mut island = self.surface_on(&output, &monitor);
++        let mut island = self.surface_on(&output, &monitor, spot);
+         island.set_keyboard(self.ui.is_modal());
+-        let line = self.line_on(&monitor);
++        let line = self.line_on(&monitor, spot);
+         self.island = Some(island);
+         self.fit_fonts();
+         self.scene = Scene::default();
+-        self.motion = Motion::closed(&line, now);
++        self.motion = Motion::closed(&line, spot.closed(self.size().1), now);
+         self.shown_at = now;
+         self.dirty = true;
+     }
+@@ -1398,7 +1493,7 @@ impl App {
+         }
+     }
+ 
+-    fn surface_on(&mut self, output: &wl_output::WlOutput, monitor: &str) -> Island {
++    fn surface_on(&mut self, output: &wl_output::WlOutput, monitor: &str, spot: Spot) -> Island {
+         let screen = self.screens.iter().find(|s| s.output == *output);
+         let (scale, width) = screen.map_or((Scale::ONE, 0), |s| (s.scale, s.width));
+         self.fonts.scale_to(scale.share());
+@@ -1415,12 +1510,13 @@ impl App {
+             Some(NAMESPACE),
+             Some(output),
+         );
+-        layer.set_anchor(Anchor::TOP);
++        layer.set_anchor(spot.anchor());
+         layer.set_size(w as u32, h as u32);
+         layer.set_exclusive_zone(-1);
+         layer.set_keyboard_interactivity(interactivity(false));
+         layer.commit();
+         Island {
++            spot,
+             layer,
+             viewport,
+             monitor: monitor.to_owned(),
+@@ -1454,9 +1550,21 @@ impl App {
+         self.island.as_ref().map_or((0, 0), |i| i.pixels())
+     }
+ 
+-    /// Height of the gap above the island in pixels.
++    /// Where the island belongs while this view is open.
++    fn spot(&self) -> Spot {
++        Spot::of(self.config.align, self.ui.is_modal())
++    }
++
++    /// Where it is, which is still the old place while it goes away.
++    fn spot_now(&self) -> Spot {
++        self.island.as_ref().map_or(self.spot(), |i| i.spot)
++    }
++
++    /// Top of the box in pixels, once it has settled.
+     fn top(&self) -> i32 {
+-        self.scale().up(self.config.top)
++        let gap = self.scale().up(self.config.top);
++        let height = self.scene.frame_target(self.fonts.cell()).h;
++        self.island.as_ref().map_or(gap, |i| i.spot.top(i.pixels().1, height, gap))
+     }
+ 
+     /// Keyboard focus and the scrim follow the launcher and the panel.
+@@ -1491,8 +1599,8 @@ impl App {
+         let region = Region::new(&self.compositor)?;
+         region.add(0, 0, scrim.size.0, scrim.size.1);
+         let area = island.scale.around(hole);
+-        let left = (scrim.size.0 - island.size.0) / 2;
+-        region.subtract(left + area.x, area.y, area.w, area.h);
++        let (left, top) = island.spot.offset(scrim.size, island.size);
++        region.subtract(left + area.x, top + area.y, area.w, area.h);
+         scrim.layer.wl_surface().set_input_region(Some(region.wl_region()));
+         scrim.layer.commit();
+         scrim.hole = hole;
+@@ -1504,18 +1612,22 @@ impl App {
+             return Rect::default();
+         }
+         let f = self.scene.frame_target(self.fonts.cell());
+-        input_area(f, self.size().0, self.top(), self.fonts.cell())
++        let (cell, place, top) = self.place();
++        input_area(f, self.spot_now(), place, top, cell)
+     }
+ 
+     /// The line that the island on this monitor comes from and goes back to.
+-    fn line_on(&mut self, monitor: &str) -> Line {
++    fn line_on(&mut self, monitor: &str, spot: Spot) -> Line {
+         let screen = self.screens.iter().find(|s| s.name == monitor);
+         let Some(Screen { scale, edge, .. }) = screen else { return Line::default() };
+-        if !self.config.line || !edge.as_ref().is_some_and(|e| e.mapped) {
++        let lined = self.config.line && spot != Spot::Middle;
++        if !lined || !edge.as_ref().is_some_and(|e| e.mapped) {
+             return Line::none(scale.share());
+         }
+         self.fonts.scale_to(scale.share());
+-        let line = Line::new(&self.model.hypr, monitor).at(self.model.clock(), &self.fonts);
++        let line = Line::new(&self.model.hypr, monitor)
++            .at(self.model.clock(), &self.fonts)
++            .with(views::readings(&self.model));
+         self.fit_fonts();
+         line
+     }
+@@ -1525,8 +1637,12 @@ impl App {
+             // The wait for the surface is not part of the movement.
+             self.motion.stepped = now;
+         }
+-        let monitor = self.island.as_ref().map(|i| i.monitor.clone()).unwrap_or_default();
+-        let line = self.line_on(&monitor);
++        let Some((monitor, spot)) = self.island.as_ref().map(|i| (i.monitor.clone(), i.spot))
++        else {
++            return Ok(());
++        };
++        let line = self.line_on(&monitor, spot);
++        let place = self.place().1;
+         let (w, h) = self.size();
+         let input = self.input_area();
+         let animate = self.config.motion;
+@@ -1537,7 +1653,7 @@ impl App {
+             scene: &self.scene,
+             theme: &self.config.colors,
+             frame: self.motion.frame(),
+-            centre: w / 2,
++            place,
+             top: self.motion.top.px(),
+             shift: self.motion.shift.px(),
+             reveal: self.typed_out(now),
+@@ -1828,9 +1944,10 @@ impl App {
+ 
+     // ---- Pointer ----
+ 
+-    /// Cell size, centre and top of the box, to find what is at a position.
+-    fn place(&self) -> (Cell, i32, i32) {
+-        (self.fonts.cell(), self.size().0 / 2, self.top())
++    /// Cell size, place and top of the box, to find what is at a position.
++    fn place(&self) -> (Cell, Place, i32) {
++        let place = self.spot_now().place(self.size().0, self.scale().up(self.config.top));
++        (self.fonts.cell(), place, self.top())
+     }
+ 
+     fn pointer_moved(&mut self, at: (f64, f64), now: Instant) {
+@@ -1857,15 +1974,15 @@ impl App {
+         if !self.motion.placed() {
+             return;
+         }
+-        let (cell, centre, top) = self.place();
++        let (cell, place, top) = self.place();
+         match self.shown {
+             View::Panel => {
+-                if let Some(item) = self.scene.focus_at(cell, centre, top, at) {
++                if let Some(item) = self.scene.focus_at(cell, place, top, at) {
+                     self.ui.focus(item);
+                 }
+             }
+             View::Launcher => {
+-                let hit = self.scene.click_at(cell, centre, top, at);
++                let hit = self.scene.click_at(cell, place, top, at);
+                 if let Some(Action::Pick(at)) = hit.and_then(|h| h.click.as_ref()) {
+                     self.ui.launcher.select(*at);
+                 }
+@@ -1906,11 +2023,12 @@ impl App {
+ 
+     fn press(&mut self, button: u32, at: (f64, f64), now: Instant) {
+         self.ui.touch(now);
+-        let (cell, centre, top) = self.place();
++        let (cell, place, top) = self.place();
+         if self.shown == View::Bar && button == LEFT_BUTTON && now < self.shown_at + SURPRISE {
+             // The bar has only just come out of the line, which this was aimed at.
+             let monitor = self.ui.monitor.clone();
+-            if self.line_on(&monitor).rect(centre).contains(at) {
++            let spot = self.spot();
++            if self.line_on(&monitor, spot).rect(place).contains(at) {
+                 return self.open_time(&monitor, now);
+             }
+         }
+@@ -1925,12 +2043,12 @@ impl App {
+                 None => self.ui.dismiss(now),
+             },
+             MIDDLE_BUTTON => {
+-                if self.scene.scroll_at(cell, centre, top, at) == Some(Target::Volume) {
++                if self.scene.scroll_at(cell, place, top, at) == Some(Target::Volume) {
+                     self.act(Action::ToggleMute);
+                 }
+             }
+             LEFT_BUTTON => {
+-                let Some(hit) = self.scene.click_at(cell, centre, top, at).cloned() else {
++                let Some(hit) = self.scene.click_at(cell, place, top, at).cloned() else {
+                     return;
+                 };
+                 match hit.click.clone() {
+@@ -1943,7 +2061,7 @@ impl App {
+                     Some(
+                         what @ (Action::VolumeSlider | Action::LightSlider | Action::SeekSlider),
+                     ) => {
+-                        let (left, width) = self.scene.extent(cell, centre, &hit);
++                        let (left, width) = self.scene.extent(cell, place, &hit);
+                         let value = self.slider_value(&what);
+                         let drag = Drag::new(left, width, at.0, value, self.modifiers.shift);
+                         let to = drag.value();
+@@ -1998,9 +2116,9 @@ impl App {
+             }
+             return;
+         }
+-        let (cell, centre, top) = self.place();
++        let (cell, place, top) = self.place();
+         if !self.gesture.as_ref().is_some_and(|g| g.continues(at, now)) {
+-            let below = self.scene.scroll_at(cell, centre, top, at);
++            let below = self.scene.scroll_at(cell, place, top, at);
+             let target = match self.shown {
+                 View::Launcher => Target::List,
+                 View::Panel if across => Target::Slides,
+@@ -2073,11 +2191,11 @@ impl App {
+ 
+     /// Find what the pointer rests on, and show it.
+     fn update_hover(&mut self) {
+-        let (cell, centre, top) = self.place();
++        let (cell, place, top) = self.place();
+         let resting = self.mouse.as_ref().filter(|m| m.awake && self.motion.placed());
+         let hover = match &self.drag {
+             Some(_) => self.hover.clone(),
+-            None => resting.and_then(|m| self.scene.click_at(cell, centre, top, m.at)).cloned(),
++            None => resting.and_then(|m| self.scene.click_at(cell, place, top, m.at)).cloned(),
+         };
+         if hover != self.hover {
+             self.hover = hover;
+@@ -2334,9 +2452,10 @@ impl App {
+ 
+ /// Take input where the box will be, up to the screen edge, so that moving down
+ /// from the edge never leaves the island.
+-fn input_area(f: Frame, width: i32, top: i32, cell: Cell) -> Rect {
++fn input_area(f: Frame, spot: Spot, place: Place, top: i32, cell: Cell) -> Rect {
+     let more = cell.px(6);
+-    Rect::new(width / 2 - f.w / 2 - more, 0, f.w + 2 * more, top + f.h + more)
++    let from = if spot == Spot::Middle { top - more } else { 0 };
++    Rect::new(place.left(f.w) - more, from, f.w + 2 * more, top + f.h + more - from)
+ }
+ 
+ /// The scale of a monitor, and its width for the compositor.
+@@ -2669,8 +2788,8 @@ impl PointerHandler for App {
+                     PointerEventKind::Axis { horizontal, vertical, source, .. } if scrim.below => {
+                         // Same place, in the coordinates of the island.
+                         let Some(island) = &self.island else { continue };
+-                        let left = (scrim.size.0 - island.size.0) / 2;
+-                        let at = on(island, (x - f64::from(left), y));
++                        let (left, top) = island.spot.offset(scrim.size, island.size);
++                        let at = on(island, (x - f64::from(left), y - f64::from(top)));
+                         self.scrolled((horizontal, vertical), source, at, now);
+                     }
+                     _ => {}
+@@ -2765,6 +2884,32 @@ smithay_client_toolkit::delegate_dispatch2!(App);
+ mod tests {
+     use super::*;
+ 
++    #[test]
++    fn on_the_left_only_what_is_typed_into_leaves_the_corner() {
++        assert_eq!(Spot::of(Align::Centre, true), Spot::Top);
++        assert_eq!(Spot::of(Align::Left, false), Spot::Corner);
++        assert_eq!(Spot::of(Align::Left, true), Spot::Middle);
++    }
++
++    #[test]
++    fn the_box_is_where_the_pointer_finds_it() {
++        let (screen, surface, cell) = ((1805, 1128), (924, 395), Cell { w: 9, h: 23, scale: 1.0 });
++        let frame = Frame { w: 500, h: 201, inset: 0 };
++        let seen = |spot: Spot| {
++            let (x, y) = spot.offset(screen, surface);
++            let (left, top) =
++                (spot.place(surface.0, 10).left(frame.w), spot.top(surface.1, frame.h, 10));
++            let input = input_area(frame, spot, spot.place(surface.0, 10), top, cell);
++            assert!(input.contains((f64::from(left), f64::from(top))), "{spot:?}");
++            (x + left, y + top, input.y)
++        };
++        assert_eq!(seen(Spot::Corner), (10, 10, 0));
++        assert_eq!(seen(Spot::Top), (652, 10, 0));
++        let (x, y, from) = seen(Spot::Middle);
++        assert!((2 * x + frame.w - screen.0).abs() <= 2 && (2 * y + frame.h - screen.1).abs() <= 2);
++        assert!(from > 0, "a click above the box closes it");
++    }
++
+     #[test]
+     fn fast_screens_skip_pictures() {
+         for rate in [0.0, 59.94, 60.0, 75.0, 119.98, 120.0] {
+diff --git a/src/sources/hyprland.rs b/src/sources/hyprland.rs
+index 9abc7a0..b94cb9c 100644
+--- a/src/sources/hyprland.rs
++++ b/src/sources/hyprland.rs
+@@ -1,3 +1,8 @@
++//! What the compositor does, and what it is asked for. That is Hyprland, or else
++//! Mango.
++
++mod mango;
++
+ use std::{
+     env,
+     io::{Read, Write},
+@@ -36,6 +41,10 @@ fn request(command: &str) -> Result<String> {
+ 
+ /// Ask Hyprland for something. The first form that works wins.
+ pub fn ask(commands: &[String]) -> Result<()> {
++    if mango::runs() {
++        let mut results = commands.iter().map(|command| mango::dispatch(command));
++        return results.find(Result::is_ok).unwrap_or_else(|| bail!("Mango did not do that"));
++    }
+     for command in commands {
+         match request(command) {
+             Ok(reply) if reply.trim() == "ok" => return Ok(()),
+@@ -51,7 +60,26 @@ fn send(commands: Vec<String>) {
+     thread::spawn(move || ask(&commands));
+ }
+ 
++/// What ends the session.
++pub fn exit() -> Vec<String> {
++    match mango::runs() {
++        true => vec!["quit".into()],
++        false => vec!["dispatch hl.dsp.exit()".into(), "dispatch exit".into()],
++    }
++}
++
++/// Have it read its config again, as that asks isle for the keys.
++pub fn reload() -> Result<()> {
++    // Mango has them from elsewhere.
++    if mango::runs() { Ok(()) } else { ask(&["reload".into()]) }
++}
++
+ pub fn focus_workspace(name: &str) {
++    if mango::runs() {
++        // shortcut: this is the tag of the monitor in use, which is the one that
++        // was clicked on as long as the focus follows the pointer.
++        return send(vec![format!("view,{name}")]);
++    }
+     let target = target(name);
+     send(vec![
+         format!("dispatch hl.dsp.focus({{ workspace = {target:?} }})"),
+@@ -163,6 +191,9 @@ pub fn monitors() -> String {
+ }
+ 
+ fn clients() -> Result<Vec<Client>> {
++    if mango::runs() {
++        return Ok(mango::look()?.clients());
++    }
+     serde_json::from_str(&request("j/clients")?).context("clients")
+ }
+ 
+@@ -175,6 +206,9 @@ fn parent(pid: u32) -> Option<u32> {
+ 
+ /// The address of the window with the keyboard. Empty on an empty workspace.
+ fn active_window() -> String {
++    if mango::runs() {
++        return mango::active_window();
++    }
+     let active = request("j/activewindow").unwrap_or_default();
+     serde_json::from_str(&active).map_or(String::new(), |w: ActiveWindow| w.address)
+ }
+@@ -184,7 +218,9 @@ pub fn focus_window(address: &str) -> bool {
+     // back at about the same time. So ask until it worked.
+     for _ in 0..20 {
+         let lua = format!("dispatch hl.dsp.focus({{ window = \"address:{address}\" }})");
+-        if !request(&lua).is_ok_and(|reply| reply.trim() == "ok") {
++        if mango::runs() {
++            let _ = mango::focus_window(address);
++        } else if !request(&lua).is_ok_and(|reply| reply.trim() == "ok") {
+             // For setups still on hyprland.conf.
+             let _ = request(&format!("dispatch focuswindow address:{address}"));
+         }
+@@ -198,6 +234,10 @@ pub fn focus_window(address: &str) -> bool {
+ 
+ /// Switch to a keyboard layout by number, or to the next one.
+ pub fn set_layout(at: Option<usize>) {
++    if mango::runs() {
++        // It counts from 1, and 0 is the next one.
++        return send(vec![format!("switch_keyboard_layout,{}", at.map_or(0, |at| at + 1))]);
++    }
+     let which = at.map_or("next".into(), |at| at.to_string());
+     send(vec![format!("switchxkblayout current {which}")]);
+ }
+@@ -227,6 +267,11 @@ const RELEVANT: [&str; 16] = [
+ ];
+ 
+ fn follow(tx: &Tx) -> Result<()> {
++    if mango::runs() {
++        let mut seen = Seen::default();
++        tx.send(Event::Shortcuts(shortcuts()))?;
++        return mango::follow(|lines| heard(lines, &mut seen, tx));
++    }
+     // Subscribe before the first query, so nothing falls in between.
+     let mut events = UnixStream::connect(socket(".socket2.sock")?)?;
+     let mut seen = Seen::default();
+@@ -245,31 +290,36 @@ fn follow(tx: &Tx) -> Result<()> {
+             continue;
+         };
+         let lines: Vec<u8> = pending.drain(..=end).collect();
+-        let mut lines = String::from_utf8_lossy(&lines).into_owned();
+-        for command in commands(&lines) {
+-            tx.send(Event::Command(command))?;
+-        }
+-        if let Some(address) = expected(&lines) {
+-            // No need to point it out as well.
+-            lines = lines
+-                .lines()
+-                .filter(|l| !l.starts_with("urgent>>"))
+-                .fold(String::new(), |all, line| all + line + "\n");
+-            thread::spawn(move || focus_window(&address));
+-        }
+-        if lines.lines().any(|l| l.starts_with("configreloaded>>")) {
+-            tx.send(Event::Shortcuts(shortcuts()))?;
+-        }
+-        if lines.lines().any(|l| l.starts_with("urgent>>")) {
+-            // Rare enough to look again, as one may be new.
+-            seen.browsers = launch::browsers();
+-        }
+-        if digest(&lines, &mut seen) {
+-            tx.send(Event::Hypr(query(&mut seen)?))?;
+-        }
++        heard(String::from_utf8_lossy(&lines).into_owned(), &mut seen, tx)?;
+     }
+ }
+ 
++/// Take in some events, one on each line.
++fn heard(mut lines: String, seen: &mut Seen, tx: &Tx) -> Result<()> {
++    for command in commands(&lines) {
++        tx.send(Event::Command(command))?;
++    }
++    if let Some(address) = expected(&lines) {
++        // No need to point it out as well.
++        lines = lines
++            .lines()
++            .filter(|l| !l.starts_with("urgent>>"))
++            .fold(String::new(), |all, line| all + line + "\n");
++        thread::spawn(move || focus_window(&address));
++    }
++    if lines.lines().any(|l| l.starts_with("configreloaded>>")) {
++        tx.send(Event::Shortcuts(shortcuts()))?;
++    }
++    if lines.lines().any(|l| l.starts_with("urgent>>")) {
++        // Rare enough to look again, as one may be new.
++        seen.browsers = launch::browsers();
++    }
++    if digest(&lines, seen) {
++        tx.send(Event::Hypr(query(seen)?))?;
++    }
++    Ok(())
++}
++
+ /// A key and what it does.
+ #[derive(Clone, Debug, Default, Deserialize)]
+ #[serde(default)]
+@@ -299,7 +349,10 @@ pub fn start_program(line: &str) -> Result<()> {
+ 
+ /// The keys that lead to isle.
+ fn shortcuts() -> Vec<Shortcut> {
+-    let mut all = request("j/binds").map(|binds| described(&binds)).unwrap_or_default();
++    let mut all = match mango::runs() {
++        true => mango::shortcuts(),
++        false => request("j/binds").map(|binds| described(&binds)).unwrap_or_default(),
++    };
+     for shortcut in &mut all {
+         if let Ok(Command::Panel(Some(Slide::Own(name)))) = ipc::parse(&shortcut.command) {
+             shortcut.tab = Some(name);
+@@ -374,6 +427,11 @@ pub fn look() -> Result<Hypr> {
+ }
+ 
+ fn query(seen: &mut Seen) -> Result<Hypr> {
++    if mango::runs() {
++        let look = mango::look()?;
++        // It only tells the layout in use, and never which others there are.
++        return Ok(assemble(look.workspaces(), look.monitors(), &look.clients(), Vec::new(), seen));
++    }
+     let workspaces = request("j/workspaces")?;
+     let monitors = request("j/monitors")?;
+     let clients = request("j/clients")?;
+@@ -402,6 +460,9 @@ struct Client {
+     #[serde(default, rename = "focusHistoryID")]
+     focus_history: i64,
+     workspace: Active,
++    /// Only for compositors where each monitor has workspaces of the same names.
++    #[serde(skip)]
++    monitor: Option<String>,
+     #[serde(default)]
+     class: String,
+     #[serde(default)]
+@@ -413,6 +474,12 @@ struct Client {
+     fullscreen: i32,
+ }
+ 
++impl Client {
++    fn is_on(&self, workspace: &str, monitor: &str) -> bool {
++        self.workspace.name == workspace && self.monitor.as_ref().is_none_or(|m| m == monitor)
++    }
++}
++
+ fn yes() -> bool {
+     true
+ }
+@@ -458,9 +525,9 @@ struct Devices {
+ const SPECIAL: &str = "special:";
+ 
+ /// The apps on a workspace, each once.
+-fn apps(clients: &[Client], workspace: &str) -> Vec<String> {
++fn apps(clients: &[Client], workspace: &str, monitor: &str) -> Vec<String> {
+     let mut names: Vec<String> = Vec::new();
+-    for client in clients.iter().filter(|c| c.workspace.name == workspace) {
++    for client in clients.iter().filter(|c| c.is_on(workspace, monitor)) {
+         let name = short(&client.class);
+         if !name.is_empty() && !names.contains(&name) {
+             names.push(name);
+@@ -483,21 +550,34 @@ fn parse(
+     seen: &mut Seen,
+ ) -> Result<Hypr> {
+     let raw: Vec<RawWorkspace> = serde_json::from_str(workspaces).context("workspaces")?;
+-    let mut monitors: Vec<RawMonitor> = serde_json::from_str(monitors).context("monitors")?;
+-    // As they stand on the desk.
+-    monitors.sort_by_key(|m| (m.x, m.y));
++    let monitors: Vec<RawMonitor> = serde_json::from_str(monitors).context("monitors")?;
+     let clients: Vec<Client> = serde_json::from_str(clients).context("clients")?;
+-    let covered =
+-        |name: &str| clients.iter().any(|c| c.workspace.name == name && c.fullscreen >= 2);
+     let keyboards = serde_json::from_str::<Devices>(devices).context("devices")?.keyboards;
++    Ok(assemble(raw, monitors, &clients, keyboards, seen))
++}
++
++fn assemble(
++    raw: Vec<RawWorkspace>,
++    mut monitors: Vec<RawMonitor>,
++    clients: &[Client],
++    keyboards: Vec<Keyboard>,
++    seen: &mut Seen,
++) -> Hypr {
++    // As they stand on the desk.
++    monitors.sort_by_key(|m| (m.x, m.y));
++    let covered = |name: &str, monitor: &str| {
++        clients.iter().any(|c| c.is_on(name, monitor) && c.fullscreen >= 2)
++    };
+ 
+     // Whoever looks at a workspace has seen what is on it.
+-    let visible =
+-        |w: &Active| monitors.iter().any(|m| m.active_workspace == *w || m.special_workspace == *w);
++    let visible = |c: &Client| {
++        let on = |w: &Active, m: &RawMonitor| c.is_on(&w.name, &m.name);
++        monitors.iter().any(|m| on(&m.active_workspace, m) || on(&m.special_workspace, m))
++    };
+     // Events leave out the `0x` that addresses start with elsewhere.
+     let caller = |address: &String| {
+         let same = |c: &&Client| c.address.trim_start_matches("0x") == address;
+-        clients.iter().find(same).filter(|c| !visible(&c.workspace))
++        clients.iter().find(same).filter(|c| !visible(c))
+     };
+     seen.urgent.retain(|(address, _)| caller(address).is_some());
+     let callers = seen.urgent.iter().filter_map(|(address, times)| Some((caller(address)?, times)));
+@@ -510,14 +590,14 @@ fn parse(
+         workspace: c.workspace.name.trim_start_matches(SPECIAL).to_owned(),
+     });
+     let calls = calls.collect();
+-    let urgent = |name: &str| {
+-        callers.iter().rfind(|(c, _)| c.workspace.name == name).map(|(c, _)| short(&c.class))
++    let urgent = |name: &str, monitor: &str| {
++        callers.iter().rfind(|(c, _)| c.is_on(name, monitor)).map(|(c, _)| short(&c.class))
+     };
+ 
+     let monitors: Vec<Monitor> = monitors
+         .into_iter()
+         .map(|m| Monitor {
+-            fullscreen: covered(&m.active_workspace.name),
++            fullscreen: covered(&m.active_workspace.name, &m.name),
+             name: m.name,
+             focused: m.focused,
+             workspace: m.active_workspace.name,
+@@ -526,11 +606,14 @@ fn parse(
+     let mut workspaces: Vec<Workspace> = raw
+         .into_iter()
+         .filter(|w| !w.name.starts_with(SPECIAL))
+-        .map(|w| Workspace {
+-            apps: apps(&clients, &w.name),
+-            urgent: urgent(&w.name),
+-            name: w.name,
+-            monitor: w.monitor.unwrap_or_default(),
++        .map(|w| {
++            let monitor = w.monitor.unwrap_or_default();
++            Workspace {
++                apps: apps(clients, &w.name, &monitor),
++                urgent: urgent(&w.name, &monitor),
++                name: w.name,
++                monitor,
++            }
+         })
+         .collect();
+     // By monitor, then by number, then those with a name.
+@@ -548,7 +631,7 @@ fn parse(
+         .map(|k| k.layout.split(',').map(|l| l.trim().to_owned()).collect())
+         .unwrap_or_default();
+     let layout = used.map_or(0, |k| k.active_layout_index).min(layouts.len().saturating_sub(1));
+-    Ok(Hypr { workspaces, monitors, calls, layouts, layout })
++    Hypr { workspaces, monitors, calls, layouts, layout }
+ }
+ 
+ #[cfg(test)]
+@@ -665,6 +748,7 @@ mod tests {
+             address: address.into(),
+             focus_history: 0,
+             workspace: Active::default(),
++            monitor: None,
+             class: String::new(),
+             title: String::new(),
+             mapped: true,
+diff --git a/src/sources/hyprland/mango.rs b/src/sources/hyprland/mango.rs
+new file mode 100644
+index 0000000..4c7cd1c
+--- /dev/null
++++ b/src/sources/hyprland/mango.rs
+@@ -0,0 +1,330 @@
++//! Mango in place of Hyprland. What it says is put in the words of Hyprland, and
++//! the rest of this module takes it from there.
++
++use std::{
++    env,
++    io::{BufRead, BufReader, Write},
++    os::unix::net::UnixStream,
++    sync::Mutex,
++};
++
++use anyhow::{Context, Result, bail};
++use serde::{Deserialize, de::DeserializeOwned};
++
++use super::{Active, Client, RawMonitor, RawWorkspace, SPECIAL};
++use crate::{
++    config::{self, Config},
++    setup,
++    state::Shortcut,
++};
++
++const SOCKET: &str = "MANGO_INSTANCE_SIGNATURE";
++
++/// Whether this is the compositor to talk to.
++pub fn runs() -> bool {
++    env::var_os(SOCKET).is_some()
++}
++
++fn say(line: &str) -> Result<BufReader<UnixStream>> {
++    let path = env::var_os(SOCKET).context("Mango is not running")?;
++    let mut stream = UnixStream::connect(path)?;
++    stream.write_all(format!("{line}\n").as_bytes())?;
++    Ok(BufReader::new(stream))
++}
++
++fn request<T: DeserializeOwned>(line: &str) -> Result<T> {
++    let mut reply = String::new();
++    say(line)?.read_line(&mut reply)?;
++    serde_json::from_str(&reply).with_context(|| line.to_owned())
++}
++
++/// Have Mango do something, as `view,3`.
++pub fn dispatch(what: &str) -> Result<()> {
++    let reply: serde_json::Value = request(&format!("dispatch {what}"))?;
++    match reply.get("error") {
++        Some(error) => bail!("Mango did not do that: {what}: {error}"),
++        None => Ok(()),
++    }
++}
++
++#[derive(Deserialize)]
++struct Tag {
++    index: u32,
++    is_active: bool,
++    client_count: u32,
++}
++
++#[derive(Deserialize)]
++struct Output {
++    name: String,
++    active: bool,
++    x: i32,
++    y: i32,
++    tags: Vec<Tag>,
++}
++
++impl Output {
++    fn shown(&self) -> Option<u32> {
++        self.tags.iter().find(|t| t.is_active).map(|t| t.index)
++    }
++}
++
++#[derive(Deserialize)]
++struct Outputs {
++    monitors: Vec<Output>,
++}
++
++#[derive(Deserialize)]
++struct Toplevel {
++    id: u32,
++    pid: i64,
++    title: Option<String>,
++    appid: Option<String>,
++    monitor: Option<String>,
++    tags: Vec<u32>,
++    is_visible: bool,
++    is_focused: bool,
++    is_fullscreen: bool,
++    is_scratchpad: bool,
++    is_minimized: bool,
++    is_urgent: bool,
++}
++
++#[derive(Deserialize)]
++struct Toplevels {
++    clients: Vec<Toplevel>,
++}
++
++/// Everything there is, at one moment.
++pub struct Look {
++    outputs: Vec<Output>,
++    toplevels: Vec<Toplevel>,
++}
++
++/// Windows by when they had the keyboard, the latest first. Mango does not say.
++static RECENT: Mutex<Vec<u32>> = Mutex::new(Vec::new());
++
++pub fn look() -> Result<Look> {
++    let outputs = request::<Outputs>("get all-monitors")?.monitors;
++    let toplevels = request::<Toplevels>("get all-clients")?.clients;
++    let look = Look { outputs, toplevels };
++    remember(&look, &mut RECENT.lock().unwrap_or_else(|e| e.into_inner()));
++    Ok(look)
++}
++
++fn remember(look: &Look, recent: &mut Vec<u32>) {
++    recent.retain(|id| look.toplevels.iter().any(|t| t.id == *id));
++    if let Some(focused) = look.toplevels.iter().find(|t| t.is_focused) {
++        recent.retain(|id| *id != focused.id);
++        recent.insert(0, focused.id);
++    }
++}
++
++fn address(id: u32) -> String {
++    format!("0x{id:x}")
++}
++
++impl Look {
++    /// Every tag is always there, so only those in use count.
++    pub fn workspaces(&self) -> Vec<RawWorkspace> {
++        let of = |output: &Output| {
++            let used = output.tags.iter().filter(|t| t.is_active || t.client_count > 0);
++            let monitor = Some(output.name.clone());
++            used.map(|t| RawWorkspace { name: t.index.to_string(), monitor: monitor.clone() })
++                .collect::<Vec<_>>()
++        };
++        self.outputs.iter().flat_map(of).collect()
++    }
++
++    pub fn monitors(&self) -> Vec<RawMonitor> {
++        let monitor = |output: &Output| RawMonitor {
++            name: output.name.clone(),
++            focused: output.active,
++            x: output.x,
++            y: output.y,
++            // None of them in the overview.
++            active_workspace: Active {
++                name: output.shown().map_or(String::new(), |tag| tag.to_string()),
++            },
++            special_workspace: Active::default(),
++        };
++        self.outputs.iter().map(monitor).collect()
++    }
++
++    pub fn clients(&self) -> Vec<Client> {
++        self.clients_by(&RECENT.lock().unwrap_or_else(|e| e.into_inner()))
++    }
++
++    fn clients_by(&self, recent: &[u32]) -> Vec<Client> {
++        let client = |(at, t): (usize, &Toplevel)| {
++            let output = self.outputs.iter().find(|o| Some(&o.name) == t.monitor.as_ref());
++            // It can have several tags, of which the one on screen counts.
++            let shown = output.and_then(Output::shown).filter(|tag| t.tags.contains(tag));
++            let name = match shown.or(t.tags.first().copied()) {
++                _ if !t.is_visible && (t.is_scratchpad || t.is_minimized) => {
++                    format!("{SPECIAL}scratchpad")
++                }
++                tag => tag.map_or(String::new(), |tag| tag.to_string()),
++            };
++            let used = recent.iter().position(|id| *id == t.id).unwrap_or(recent.len() + at);
++            Client {
++                address: address(t.id),
++                pid: t.pid,
++                focus_history: used as i64,
++                workspace: Active { name },
++                monitor: t.monitor.clone(),
++                class: t.appid.clone().unwrap_or_default(),
++                title: t.title.clone().unwrap_or_default(),
++                mapped: true,
++                fullscreen: if t.is_fullscreen { 2 } else { 0 },
++            }
++        };
++        self.toplevels.iter().enumerate().map(client).collect()
++    }
++
++    fn urgent(&self) -> Vec<u32> {
++        self.toplevels.iter().filter(|t| t.is_urgent).map(|t| t.id).collect()
++    }
++}
++
++/// The address of the window with the keyboard.
++pub fn active_window() -> String {
++    let focused = |look: Look| look.toplevels.into_iter().find(|t| t.is_focused);
++    look().ok().and_then(focused).map_or(String::new(), |t| address(t.id))
++}
++
++pub fn focus_window(address: &str) -> Result<()> {
++    let id = u32::from_str_radix(address.trim_start_matches("0x"), 16)?;
++    dispatch(&format!("focusid client,{id}"))
++}
++
++/// What changed between two looks, as Hyprland would tell it.
++fn events(before: &[u32], now: &[u32]) -> String {
++    let calls = now.iter().filter(|id| !before.contains(id)).map(|id| format!("urgent>>{id:x}\n"));
++    let heard = before.iter().filter(|id| !now.contains(id));
++    let heard = heard.map(|id| format!("activewindowv2>>{id:x}\n"));
++    calls.chain(heard).chain(["workspace>>\n".to_owned()]).collect()
++}
++
++/// Tell about each change, until Mango ends.
++pub fn follow(mut tell: impl FnMut(String) -> Result<()>) -> Result<()> {
++    let mut news = say("watch all-monitors")?;
++    let mut urgent = Vec::new();
++    let mut line = String::new();
++    loop {
++        line.clear();
++        if news.read_line(&mut line)? == 0 {
++            bail!("event socket closed");
++        }
++        // Of several that came at once, only the last is still true.
++        if news.buffer().contains(&b'\n') {
++            continue;
++        }
++        let now = look()?.urgent();
++        tell(events(&urgent, &now))?;
++        urgent = now;
++    }
++}
++
++/// The keys from the settings. Mango does not say which ones it has, so whoever
++/// binds them has to write them down there as well.
++pub fn shortcuts() -> Vec<Shortcut> {
++    written(&config::bindings(&Config::load().0.keys))
++}
++
++fn written(bindings: &str) -> Vec<Shortcut> {
++    let shortcuts = |line: &str| {
++        let mut parts = line.split('\t').map(str::to_owned);
++        let command = parts.next().unwrap_or_default();
++        let shortcut = |key: String| {
++            let (mods, name) = setup::parsed(&key)?;
++            Some(Shortcut { command: command.clone(), mods, name, tab: None })
++        };
++        parts.filter_map(shortcut).collect::<Vec<_>>()
++    };
++    bindings.lines().flat_map(shortcuts).collect()
++}
++
++#[cfg(test)]
++mod tests {
++    use super::{
++        super::{Seen, assemble, digest},
++        *,
++    };
++    use crate::state::Hypr;
++
++    const MONITORS: &str = r#"{"monitors":[
++        {"name":"eDP-1","active":true,"x":0,"y":0,"scale":1.675,"tags":[
++            {"index":1,"is_active":false,"is_urgent":false,"client_count":2},
++            {"index":2,"is_active":true,"is_urgent":false,"client_count":0},
++            {"index":3,"is_active":false,"is_urgent":false,"client_count":0}]},
++        {"name":"desk","active":false,"x":1805,"y":0,"scale":1,"tags":[
++            {"index":1,"is_active":true,"is_urgent":false,"client_count":1}]}]}"#;
++    const CLIENTS: &str = r#"{"clients":[
++        {"id":10,"pid":100,"title":"~","appid":"com.mitchellh.ghostty","monitor":"eDP-1","tags":[1],
++         "is_visible":false,"is_focused":false,"is_fullscreen":false,"is_scratchpad":false,
++         "is_minimized":false,"is_urgent":true},
++        {"id":11,"pid":110,"title":"film","appid":"mpv","monitor":"desk","tags":[1],
++         "is_visible":true,"is_focused":true,"is_fullscreen":true,"is_scratchpad":false,
++         "is_minimized":false,"is_urgent":false},
++        {"id":12,"pid":120,"appid":"btop","monitor":"eDP-1","tags":[1],
++         "is_visible":false,"is_focused":false,"is_fullscreen":false,"is_scratchpad":true,
++         "is_minimized":true,"is_urgent":false}]}"#;
++
++    fn sample() -> Look {
++        Look {
++            outputs: serde_json::from_str::<Outputs>(MONITORS).unwrap().monitors,
++            toplevels: serde_json::from_str::<Toplevels>(CLIENTS).unwrap().clients,
++        }
++    }
++
++    fn hypr(look: &Look, seen: &mut Seen) -> Hypr {
++        assemble(look.workspaces(), look.monitors(), &look.clients_by(&[]), Vec::new(), seen)
++    }
++
++    #[test]
++    fn tags_are_workspaces_while_in_use() {
++        let h = hypr(&sample(), &mut Seen::default());
++        let all: Vec<_> = h.workspaces.iter().map(|w| (&*w.monitor, &*w.name)).collect();
++        assert_eq!(all, [("eDP-1", "1"), ("eDP-1", "2"), ("desk", "1")]);
++        assert_eq!(h.focused().map(|m| (&*m.name, &*m.workspace)), Some(("eDP-1", "2")));
++    }
++
++    #[test]
++    fn monitors_have_tags_of_the_same_name() {
++        let h = hypr(&sample(), &mut Seen::default());
++        assert_eq!(h.workspaces[0].apps, ["ghostty"], "not the film, nor the scratchpad");
++        assert_eq!(h.workspaces[2].apps, ["mpv"]);
++        assert!(h.fullscreen_on("desk") && !h.fullscreen_on("eDP-1"));
++    }
++
++    #[test]
++    fn a_window_calls_until_it_is_heard() {
++        let (look, mut seen) = (sample(), Seen::default());
++        assert!(digest(&events(&[], &look.urgent()), &mut seen));
++        let h = hypr(&look, &mut seen);
++        assert_eq!((h.workspaces[0].urgent.as_deref(), h.calls.len()), (Some("ghostty"), 1));
++        assert_eq!(h.calls[0].window, "0xa");
++        assert!(h.workspaces[2].urgent.is_none(), "the same tag of the other monitor");
++        digest(&events(&look.urgent(), &[]), &mut seen);
++        assert!(hypr(&look, &mut seen).calls.is_empty());
++    }
++
++    #[test]
++    fn remembers_which_window_was_used_last() {
++        let (mut look, mut recent) = (sample(), vec![99]);
++        remember(&look, &mut recent);
++        look.toplevels.iter_mut().for_each(|t| t.is_focused = t.id == 10);
++        remember(&look, &mut recent);
++        assert_eq!(recent, [10, 11]);
++        let order: Vec<i64> = look.clients_by(&recent).iter().map(|c| c.focus_history).collect();
++        assert_eq!(order, [0, 1, 4]);
++    }
++
++    #[test]
++    fn knows_the_keys_from_the_settings() {
++        let found = written("apps\tSUPER + SPACE\nsound\tSUPER + a\tSUPER + SHIFT + x\nlock\n");
++        let found: Vec<_> = found.iter().map(|s| (&*s.command, s.mods, &*s.name)).collect();
++        assert_eq!(found, [("apps", 64, "space"), ("sound", 64, "a"), ("sound", 65, "x")]);
++    }
++}
+diff --git a/src/sources/load.rs b/src/sources/load.rs
+index 9b16772..02be9b5 100644
+--- a/src/sources/load.rs
++++ b/src/sources/load.rs
+@@ -13,7 +13,7 @@ use std::{
+ use rustix::fs::{OFlags, fcntl_setfl};
+ 
+ use super::Tx;
+-use crate::state::{Chip, Event, Load};
++use crate::state::{Chip, Event, Load, Usage};
+ 
+ const SENSORS: &str = "/sys/class/hwmon";
+ const NVIDIA: &str = "/sys/bus/pci/drivers/nvidia";
+@@ -57,6 +57,39 @@ pub fn start(tx: Tx) -> Meter {
+     Meter { _stop: stop }
+ }
+ 
++/// How often to look at what is always on screen.
++const USAGE_EVERY: Duration = Duration::from_secs(2);
++
++/// The same, but only what is cheap enough to read all day.
++pub fn start_usage(tx: Tx) -> Meter {
++    let (stop, stopped) = mpsc::channel::<()>();
++    let body = move || {
++        let (mut before, mut cpu, mut wait) = (cpu_time(), None, FIRST);
++        loop {
++            let memory = fs::read_to_string("/proc/meminfo").ok().and_then(|m| memory_used(&m));
++            if tx.send(Event::Usage(Usage { cpu, memory })).is_err() {
++                return;
++            }
++            let Err(RecvTimeoutError::Timeout) = stopped.recv_timeout(wait) else { return };
++            wait = USAGE_EVERY;
++            let after = cpu_time();
++            cpu = before.zip(after).and_then(|(a, b)| share(a, b));
++            before = after;
++        }
++    };
++    thread::Builder::new().name("usage".into()).spawn(body).expect("cannot start a thread");
++    Meter { _stop: stop }
++}
++
++/// In KiB. What the kernel would give back at once does not count.
++fn memory_used(meminfo: &str) -> Option<u64> {
++    let field = |name: &str| {
++        let line = meminfo.lines().find_map(|line| line.strip_prefix(name))?;
++        line.trim().strip_suffix(" kB")?.parse::<u64>().ok()
++    };
++    field("MemTotal:")?.checked_sub(field("MemAvailable:")?)
++}
++
+ /// What there is to read, without any readings yet.
+ pub fn chips() -> Load {
+     let other = || Card::find(Path::new(CARDS)).map(|card| card.awake());
+@@ -311,6 +344,14 @@ mod tests {
+         fs::write(path, format!("{value}\n")).unwrap();
+     }
+ 
++    #[test]
++    fn counts_the_memory_in_use() {
++        let meminfo =
++            "MemTotal:       16000000 kB\nMemFree:  100 kB\nMemAvailable:   10000000 kB\n";
++        assert_eq!(memory_used(meminfo), Some(6_000_000));
++        assert_eq!(memory_used("MemTotal: 5 kB\n"), None);
++    }
++
+     #[test]
+     fn load_is_the_share_of_time_spent_working() {
+         // Guests, the last two, are part of the user time already.
+diff --git a/src/sources/mod.rs b/src/sources/mod.rs
+index a0787c3..c148701 100644
+--- a/src/sources/mod.rs
++++ b/src/sources/mod.rs
+@@ -188,7 +188,7 @@ impl Controls {
+         }
+         if before.keys != config.keys {
+             // It asks for them when it reads its own settings.
+-            self.ask_hyprland(vec!["reload".into()]);
++            self.attempt(|_| hyprland::reload());
+         }
+         Mode::ALL.into_iter().for_each(|mode| self.scan(mode));
+     }
+@@ -222,6 +222,11 @@ impl Controls {
+         load::start(self.tx.clone())
+     }
+ 
++    /// Read the load and the memory, for as long as this lives.
++    pub fn watch_usage(&self) -> Meter {
++        load::start_usage(self.tx.clone())
++    }
++
+     /// Run the program behind a tab. Its output comes as an event.
+     pub fn run_tab(&self, name: &'static str, script: Script) {
+         script::start(self.tx.clone(), name, script, &self.config.home);
+diff --git a/src/state.rs b/src/state.rs
+index cf8c4c3..332b690 100644
+--- a/src/state.rs
++++ b/src/state.rs
+@@ -167,6 +167,15 @@ pub struct Load {
+     pub gpu: Option<Chip>,
+ }
+ 
++/// What is always on screen, as far as it is known.
++#[derive(Clone, Copy, Debug, PartialEq)]
++pub struct Usage {
++    /// From 0 to 1.
++    pub cpu: Option<f32>,
++    /// In KiB.
++    pub memory: Option<u64>,
++}
++
+ /// What was copied.
+ #[derive(Clone, Debug, PartialEq)]
+ pub enum Clip {
+@@ -676,6 +685,7 @@ pub enum Event {
+     DeviceDone(String),
+     Clip(Clip),
+     Load(Load),
++    Usage(Usage),
+     /// News from the program behind this tab.
+     Tab(&'static str, Page),
+     /// The settings were saved, with this wrong in them.
+@@ -793,6 +803,8 @@ pub struct Model {
+     pub dnd: Option<bool>,
+     pub devices: Vec<Device>,
+     pub load: Load,
++    /// Nothing unless the settings ask for it.
++    pub usage: Option<Usage>,
+     /// What the tabs of the user show. Nothing for those that only just began.
+     pub pages: BTreeMap<&'static str, Page>,
+     pub timer: Option<Timer>,
+@@ -833,6 +845,7 @@ impl Model {
+             dnd: None,
+             devices: Vec::new(),
+             load: Load::default(),
++            usage: None,
+             pages: BTreeMap::new(),
+             timer: None,
+             timer_length: 0,
+@@ -1113,6 +1126,10 @@ impl Model {
+                 self.load = load;
+                 None
+             }
++            Event::Usage(usage) => {
++                self.usage = Some(usage);
++                None
++            }
+             Event::Tab(name, page) => {
+                 match page {
+                     // What it said before is better than that.
+diff --git a/src/views/bar.rs b/src/views/bar.rs
+index 3e27e19..4502e7e 100644
+--- a/src/views/bar.rs
++++ b/src/views/bar.rs
+@@ -1,6 +1,7 @@
+ use super::*;
+ use crate::{
+     gesture::Target,
++    line::Reading,
+     render::{
+         cells, fit,
+         scene::{BLOCK, Hit, Op},
+@@ -60,6 +61,13 @@ fn with_track(ui: &Ui, model: &Model, t: &Theme, track: usize) -> Scene {
+         col = end + GAP;
+     }
+ 
++    for Reading { label, value, .. } in usage(model) {
++        let end = s.text(col, 0.0, label, t.dim);
++        let end = s.text(end + 1.0, 0.0, value, t.text);
++        parts.push((col, end, Slide::Load));
++        col = end + GAP;
++    }
++
+     // Glyphs only. The numbers are one click or key away in the panel. No
+     // click here changes anything, so a stray one cannot silence the sound.
+     let mut gauge = None;
+diff --git a/src/views/mod.rs b/src/views/mod.rs
+index d65de1b..ebeb7d8 100644
+--- a/src/views/mod.rs
++++ b/src/views/mod.rs
+@@ -13,8 +13,9 @@ mod workspaces;
+ 
+ use crate::{
+     gesture::Target,
++    line::Reading,
+     render::{Rgb, Scene, Theme, cells, icons},
+-    state::{Action, Audio, Battery, Flash, Model, Net, Slide, Ui, View},
++    state::{Action, Audio, Battery, Flash, Model, Net, Slide, Timer, Ui, Usage, View},
+ };
+ 
+ pub fn scene(ui: &Ui, model: &Model, theme: &Theme) -> Scene {
+@@ -144,6 +145,30 @@ fn clock(seconds: i64) -> String {
+     if h > 0 { format!("{h}:{m:02}:{s:02}") } else { format!("{m}:{s:02}") }
+ }
+ 
++/// The load of the processor and the memory in use, as wide as they ever get.
++fn usage(model: &Model) -> Vec<Reading> {
++    let Some(Usage { cpu, memory }) = model.usage else { return Vec::new() };
++    let reading = |label, value| Reading { label, value, calls: false };
++    let cpu = cpu.map(|cpu| reading("cpu", format!("{:>3}%", (cpu * 100.0).round())));
++    let memory = memory.map(|kib| format!("{:>4.1}G", kib as f64 / f64::from(1 << 20)));
++    cpu.into_iter().chain(memory.map(|memory| reading("mem", memory))).collect()
++}
++
++/// What the line shows between the workspaces and the time.
++pub fn readings(model: &Model) -> Vec<Reading> {
++    let reading = |label, value| Reading { label, value, calls: false };
++    let timer = match &model.timer {
++        _ if model.usage.is_none() => None,
++        Some(Timer::Running(_)) => Some(reading("timer", clock(model.timer_left().unwrap_or(0)))),
++        Some(Timer::Paused(left)) => Some(reading("paused", clock(*left))),
++        Some(Timer::Done) => {
++            Some(Reading { label: "timer", value: "time's up".into(), calls: true })
++        }
++        None => None,
++    };
++    usage(model).into_iter().chain(timer).collect()
++}
++
+ /// Bar heights for the equaliser. Decorative: it follows playback, not sound.
+ fn levels(beat: u32, playing: bool) -> Vec<f32> {
+     const WAVE: [u8; 13] = [2, 4, 3, 5, 2, 1, 4, 5, 3, 1, 3, 5, 4];
