@@ -30,6 +30,14 @@ in
     update.flake = "${config.users.users.${config.var.username}.home}/dev/nixus#${config.var.hostname}";
   };
 
+  # mango doesn't know about the camera notch, so keep the desktop below it; Aurora applies this at
+  # boot. `f` only creates a missing file, so a later `aurora-control notch on` wins.
+  systemd.tmpfiles.rules = [ "f /var/lib/aurora/control/notch 0644 root root - hidden" ];
+
+  # Aurora turns the keyboard backlight off after 30 seconds without input; macOS keeps it on by default.
+  # It still follows the light sensor.
+  systemd.services.aurora-kbd-light.environment.AURORA_KBD_LIGHT_IDLE_SECONDS = "0";
+
   # Aurora's CPU power budget and profile hooks run only alongside this.
   services.power-profiles-daemon.enable = true;
 

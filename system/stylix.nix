@@ -118,6 +118,8 @@ in
         lib.theme = theme;
         # rofi is unused, and stylix's rofi target sets the renamed `programs.rofi.font`.
         stylix.targets.rofi.enable = false;
+        # Same for river, whose target sets the renamed `wayland.windowManager.river.settings`.
+        stylix.targets.river.enable = false;
       }
     ];
   };

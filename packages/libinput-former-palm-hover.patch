@@ -1,0 +1,45 @@
+From f3260513579a30495c2234e98864435428dbeab9 Mon Sep 17 00:00:00 2001
+From: Peter Hutterer <peter.hutterer@who-t.net>
+Date: Tue, 15 Dec 2026 22:20:00 +0000
+Subject: [PATCH] touchpad: don't re-begin tapping for former palms that hover
+
+f4370cfd ('touchpad: Ignore former palms during tapping correcly')
+re-begins a tap for a former palm once the palm state is released
+(e.g. a pressure palm whose pressure dropped below the threshold
+again). That touch may have gone back to TOUCH_HOVERING in which case
+it is not counted in tp->nfingers_down - incrementing tap.nfingers_down
+without a matching touch triggers the assertion
+
+  tp->tap.nfingers_down <= tp->nfingers_down
+
+The same code path is hit on tap resume (dwt, trackpoint) which marks
+every touch that isn't NONE as palm - including hovering ones.
+
+Skip the former-palm handling for hovering touches. A hover is not a
+touchdown, if the touch goes down again later it is a TOUCH_BEGIN and
+handled like any other touch - tp_begin_touch() resets tap.is_palm.
+
+Assisted-by: AI
+
+Fixes: f4370cfd5dcd ("touchpad: Ignore former palms during tapping correcly")
+Closes #1389
+
+Part-of: <https://gitlab.freedesktop.org/libinput/libinput/-/merge_requests/1574>
+---
+diff --git a/src/evdev-mt-touchpad-tap.c b/src/evdev-mt-touchpad-tap.c
+index bf33f2fcf..f31fdf128 100644
+--- a/src/evdev-mt-touchpad-tap.c
++++ b/src/evdev-mt-touchpad-tap.c
+@@ -1273,6 +1273,12 @@ tp_tap_handle_state(struct tp_dispatch *tp, usec_t time)
+ 				tp_tap_handle_event(tp, t, TAP_EVENT_PALM_UP, time);
+ 				continue;
+ 			}
++			/* A touch that went back to hovering is never counted
++			 * in nfingers_down, do not re-begin it for tapping.
++			 */
++			if (t->state == TOUCH_HOVERING)
++				continue;
++
+ 			if (t->palm.state != PALM_NONE)
+ 				continue;
+ 

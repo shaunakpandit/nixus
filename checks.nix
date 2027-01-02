@@ -128,6 +128,25 @@ in
     ) "home/mango/default.nix no longer catches a sleep command on a press binding.";
     pkgs.emptyFile;
 
+  # The m4pro crash: mango came from its flake with plain nixpkgs' libinput 1.33.0, which aborted it on
+  # a touchpad palm, while the host's own libinput was fine. Put that package back and require the
+  # system/mango.nix assertion to fire.
+  mango-host-libinput =
+    assert lib.assertMsg (lib.any
+      (assertion: !assertion.assertion && lib.hasPrefix "system/mango.nix" assertion.message)
+      (hosts.m4pro.extendModules {
+        modules = [
+          (
+            { inputs, lib, ... }:
+            {
+              programs.mango.package = lib.mkForce inputs.mangowm.packages.aarch64-linux.mango;
+            }
+          )
+        ];
+      }).config.assertions
+    ) "system/mango.nix no longer catches a mango that links another libinput than its host's.";
+    pkgs.emptyFile;
+
   # Key repeat (200ms, then 70/s): a held SUPER+q closed window after window.
   mango-bindings-no-repeat =
     assert lib.assertMsg (mangoAssertionFires "bind" "SUPER,q,killclient,"
