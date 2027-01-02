@@ -104,6 +104,11 @@ in
       type = types.attrsOf (
         types.submodule {
           options = {
+            # Only read for the laptop panel, eDP-1 (home/mango/default.nix).
+            scale = mkOption {
+              type = types.number;
+              default = 1;
+            };
             wallpaper = mkOption {
               type = types.str;
               default = "main";

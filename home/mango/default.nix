@@ -244,7 +244,8 @@ in
       xwayland_ignore_scale = 1;
 
       monitor_rule = [
-        "name:eDP-1, scale:1"
+        # One rule per output: mango applies the first match at startup but the last on reload.
+        "name:eDP-1, scale:${toString (config.var.monitors.eDP-1.scale or 1)}"
         "model:27GN950, width:3840, height:2160, refresh:144, hdr:1, x:0, y:0, rr:3, vrr:1"
         "model:AW3225QF, width:3840, height:2160, scale: 1.25, refresh:239.99, hdr:1, vrr:2, x:2160, y:0"
       ];
