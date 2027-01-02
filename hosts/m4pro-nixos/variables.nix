@@ -10,8 +10,8 @@
     suspendOnBatteryOnly = true;
     monitors.eDP-1 = {
       mode = "fill";
-      # 2240x1400; divides the 3024x1890 below the notch exactly.
-      scale = 1.35;
+      # 2016x1260; divides the 3024x1890 below the notch exactly.
+      scale = 1.5;
     };
   };
 }
