@@ -192,7 +192,7 @@ A host imports one system profile and one home profile; each profile imports the
 | `home/nightlight.nix`, `home/idleSuspend.nix`, `home/joystickIdleInhibit.nix` | Bar night-light toggle, idle screen-off then sleep (battery-only on laptops), no blanking while a gamepad/HOTAS is in use | various |
 | `home/tradingview.nix` | TradingView | t14 |
 | `home/vnc.nix`, `home/dunst.nix` | VNC client, notifications | t14, m4pro |
-| `home/proshell.nix` | [proshell](https://github.com/shaunakpandit/proshell): launcher, mixer and EQ, notifications, clipboard, system tiles, Plex and pomodoro in one box; replaces mangobar, dunst, EasyEffects and two fuzzel pickers | m4pro |
+| `home/proshell.nix` | [proshell](https://github.com/shaunakpandit/proshell): bar around the notch, launcher with web and GitHub pickers, mixer and EQ, notifications, clipboard, system tiles, Plex and pomodoro in one box; replaces mangobar, dunst, EasyEffects and three fuzzel pickers | m4pro |
 | `home/work` | PHP 8.5 (redis), Node 24, TypeScript, .NET 10, 1Password/AWS CLIs, caddy, PowerShell, work git email, pickers for Thea's PRs and issues | thea |
 | `home/go.nix` | delve and golangci-lint | m4pro |
 | `system/darwin/microsoft365.nix`, `zen.nix` | Teams and OneDrive casks, the Zen browser | thea |

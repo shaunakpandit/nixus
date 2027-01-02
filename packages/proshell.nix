@@ -30,8 +30,8 @@ rustPlatform.buildRustPackage {
   src = fetchFromGitHub {
     owner = "shaunakpandit";
     repo = "proshell";
-    rev = "a17942712079533d06d6e8f8014eda1ab8b90776";
-    hash = "sha256:0zqbmxs2i9g5l8hd4g3809bkw4vnbxmlxlpf7vrq1812jyvq3hny";
+    rev = "84c86b517eedf99596ecb3480eddb7616a51f743";
+    hash = "sha256:0c481chdgf4rjbgy6r2g0dp90xp6rrqmmmp3h4c4yfv65q2rnfc5";
   };
 
   cargoHash = "sha256-FPGlcZgkELe71zCziKAB4TlYpTg0C2nWzsEJTz9/rTU=";

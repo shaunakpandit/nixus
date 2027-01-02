@@ -1,6 +1,6 @@
 # proshell (packages/proshell.nix): launcher, mixer with equalizer, notifications, clipboard, system
 # tiles, notes, recorder, Plex and a pomodoro in one box in the middle of the screen. It replaces
-# mangobar, dunst, easyeffects and the two fuzzel pickers of home/mango. Import it beside
+# mangobar, dunst, easyeffects and three fuzzel pickers of home/mango. Import it beside
 # home/profiles/desktop.nix; the host needs system/cliamp.nix for the Plex token.
 {
   config,
@@ -15,9 +15,67 @@ let
   # The buttons of mangobar (home/nightlight.nix, home/mangobar.nix, home/themeToggle.nix).
   bar = config.mangobar.settings;
 
+  # Pixels of the panel's camera notch (apple,notch-height and apple,panel-cutout in the device tree).
+  notch = lib.mapAttrs (_: pixels: builtins.ceil (pixels / config.var.monitors.eDP-1.scale)) {
+    height = 74;
+    width = 368;
+  };
+
   settings = (pkgs.formats.toml { }).generate "proshell.toml" {
     terminal = [ "ghostty" ];
     mixer = [ (lib.getExe pkgs.pavucontrol) ];
+    bar = {
+      inherit (notch) height;
+      notch = notch.width;
+      output = "eDP-1";
+    };
+    searches = [
+      {
+        name = "Google";
+        url = "https://www.google.com/search?q={}";
+      }
+      {
+        name = "GitHub";
+        url = "https://github.com/search?q={}";
+      }
+      {
+        name = "NixOS options";
+        url = "https://search.nixos.org/options?channel=unstable&query={}";
+      }
+      {
+        name = "Nix packages";
+        url = "https://search.nixos.org/packages?channel=unstable&query={}";
+      }
+      {
+        name = "Home Manager";
+        url = "https://home-manager-options.extranix.com/?query={}&release=master";
+      }
+    ];
+    pickers = [
+      {
+        name = "Repos";
+        list = ''
+          gh repo list --limit 500 --json nameWithOwner,description,url \
+            --jq '.[] | [.nameWithOwner, .description, .url] | @tsv'
+        '';
+        open = ''xdg-open "$1"'';
+        # A terminal in the clone, which is made if there is none.
+        alternate = ''
+          folder=~/dev/''${1##*/}
+          [ -d "$folder" ] || gh repo clone "$1" "$folder" && ghostty --working-directory="$folder"
+        '';
+      }
+      {
+        name = "PRs";
+        list = ''
+          for whose in --author --review-requested; do
+            gh search prs --state open $whose @me --limit 100 --json title,repository,number,url \
+              --jq '.[] | [.title, "\(.repository.nameWithOwner) #\(.number)", .url] | @tsv' || exit
+          done
+        '';
+        open = ''xdg-open "$1"'';
+      }
+    ];
     colors = {
       background = colors.base00;
       foreground = colors.base05;
@@ -103,6 +161,9 @@ in
       bindn = [
         "SUPER,SPACE,spawn,proshell toggle"
         "SUPER+SHIFT,c,spawn,proshell clipboard"
+        "SUPER+SHIFT,w,spawn,proshell launcher web"
+        "SUPER,g,spawn,proshell launcher repos"
+        "SUPER+SHIFT,g,spawn,proshell launcher prs"
         "SUPER,u,spawn,proshell pomodoro"
         "SUPER,e,spawn,proshell equalizer next"
       ];
@@ -110,7 +171,7 @@ in
       layer_rule = map (name: "no_animation:1,no_blur:1,no_shadow:1,layer_name:${name}") [
         "proshell"
         "proshell-popups"
-        "proshell-strip"
+        "proshell-bar"
       ];
     };
     # Text is in home/mango.

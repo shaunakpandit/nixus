@@ -35,6 +35,15 @@ let
     default_border none
   '';
   settings = writeText "config.toml" ''
+    searches = [{ name = "Web", url = "web:{}" }]
+    [motion]
+    bob = 0.0
+    [bar]
+    notch = 220
+    [[pickers]]
+    name = "Repos"
+    list = "printf 'me/shell\\tA box\\tone\\nme/dots\\t\\ttwo\\n'"
+    open = "echo \"$1\" > /build/opened"
     [equalizer.profiles]
     bell = { preamp = -6.0, bands = [{ frequency = 1000.0, gain = 12.0, q = 1.0 }] }
     [music]
@@ -101,10 +110,14 @@ let
     set -uo pipefail
     fail() { echo "$1" | tee -a "$out/failures" >&2; }
     await() { for _ in $(seq 100); do "$@" > /dev/null 2>&1 && return; sleep 0.1; done; fail "Waited in vain: $*"; }
-    look() { sleep "''${2:-1}"; grim "$out/$1.png"; }
+    # For `same`, the bar counts only with the timer, as the rest of it changes on its own.
+    look() {
+      sleep "''${2:-1}"; grim "$out/$1.png"
+      grim -t ppm -g '0,45 2063x1244' "$1.below"; grim -t ppm -g '330,4 300x36' "$1.timer"
+    }
     # A new keyboard needs a moment before its keys count.
     press() { wtype -s 300 "$@" -s 100; }
-    same() { cmp -s "$out/$1.png" "$out/$2.png"; }
+    same() { cmp -s "$1.''${3:-below}" "$2.''${3:-below}"; }
 
     pipewire 2> "$out/pipewire.log" &
     await test -S "$XDG_RUNTIME_DIR/pipewire-0"
@@ -131,6 +144,16 @@ let
     [ -e /build/started ] || fail "Typing a name and Enter does not start the program."
     same empty started || fail "The box does not go away."
 
+    # The rows are complete as soon as a letter is typed.
+    proshell launcher; sleep 1; press m
+    grim -t ppm -g '780,470 500x120' soon; look letter
+    grim -t ppm -g '780,470 500x120' late
+    cmp -s soon late || fail "The results take longer than a tenth of a second."
+    proshell close
+    proshell launcher repos; sleep 1; press dots; look repos
+    press -k Return; sleep 0.5
+    [ "$(cat /build/opened)" = two ] || fail "A picker does not open what was chosen."
+
     notify-send -a Test "A title" "And a body" || fail "No notifications."
     look notification
     same empty notification && fail "A notification does not show."
@@ -138,9 +161,9 @@ let
     same empty dismissed || fail "A dismissed notification stays."
 
     proshell pomodoro; look timer
-    same empty timer && fail "The timer does not show."
+    same empty timer timer && fail "The timer does not show."
     proshell pomodoro stop; look stopped
-    same empty stopped || fail "A stopped timer stays."
+    same empty stopped timer || fail "A stopped timer stays."
 
     ticks() { awk '{ print $14 + $15 }' /proc/$box/stat; }
     before=$(ticks); sleep 3; after=$(ticks)
