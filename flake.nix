@@ -115,6 +115,10 @@
         };
       pkgs = nixpkgs.legacyPackages.x86_64-linux;
       macPkgs = nixpkgs.legacyPackages.aarch64-darwin;
+      # proshell runs on m4pro, so it has that host's nixpkgs.
+      armPkgs = inputs.aurora.inputs.nixpkgs.legacyPackages.aarch64-linux;
+      proshell = armPkgs.callPackage ./packages/proshell.nix { };
+      proshell-session = armPkgs.callPackage ./packages/proshell-session.nix { inherit proshell; };
     in
     {
       checks.x86_64-linux = checksFor pkgs;
@@ -124,6 +128,11 @@
         "themes"
         "hooks-start-nothing"
       ];
+      checks.aarch64-linux.proshell = armPkgs.runCommandLocal "proshell-works" { } ''
+        if [ -e ${proshell-session}/failures ]; then cat ${proshell-session}/failures >&2; exit 1; fi
+        touch $out
+      '';
+      packages.aarch64-linux = { inherit proshell proshell-session; };
       # Where the oss-audit skill runs an untrusted app; needs /dev/kvm.
       packages.x86_64-linux.audit-vm = import ./packages/audit-vm { inherit nixpkgs pkgs; };
       formatter.x86_64-linux = pkgs.nixfmt-rs;
