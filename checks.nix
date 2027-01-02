@@ -48,6 +48,14 @@ in
   # `_name` marks an argument kept for its position, like filterSource's `path: _type:`.
   deadnix = check "deadnix" [ pkgs.deadnix ] "deadnix --fail --no-underscore .";
 
+  # The bar's countdown (home/noctalia.nix). Nothing else runs its scripts before a live session does.
+  noctalia-timer = check "noctalia-timer" [ pkgs.luau ] ''
+    cd ${src + "/dots/noctalia"}
+    sed -e '/-- splice service.luau/r timer/service.luau' -e '/-- splice widget.luau/r timer/widget.luau' \
+      timer-test.luau > $TMPDIR/test.luau
+    luau $TMPDIR/test.luau
+  '';
+
   # nix flake check evaluates nixosConfigurations itself but not darwinConfigurations. The .drv paths
   # force every Mac's evaluation, assertions included. Without their context: a drvPath depends on
   # every output in the closure, so the check would build and download each Mac's whole toolchain.

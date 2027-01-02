@@ -27,8 +27,23 @@ let
       exec nc "$host" "$port"
     '';
   };
+  inherit (config.lib.menu) ask pick;
+  noctalia = config.programs.noctalia.enable;
 in
 {
+  # The desktop's picker, also for home/mango: `pick` chooses a line of stdin, `ask` takes free text.
+  lib.menu =
+    if noctalia then
+      {
+        pick = "noctalia dmenu";
+        ask = prompt: "noctalia dmenu --prompt=\"${prompt}\" < /dev/null";
+      }
+    else
+      {
+        pick = "fuzzel -d";
+        ask = prompt: "fuzzel -d --lines=0 --prompt=\"${prompt}\"";
+      };
+
   imports = [ ./tmux.nix ];
 
   home.packages = with pkgs; [
@@ -93,11 +108,15 @@ in
       jk = "exit";
       ms = "mango";
       faf = "fastfetch";
-      ff = "ls -R | fuzzel -d | xargs -r nvim";
-      fcl = "cliphist list | fuzzel -d | cliphist decode | wl-copy";
-      fgo = "fuzzel -d --lines=0 --prompt=\"google: \" | xargs -I {} xdg-open \"https://google.com/search?q={}\"";
-      fh = "fuzzel -d --lines=0 --prompt=\"homemanager-options: \" | xargs -I {} xdg-open \"https://home-manager-options.extranix.com/?query={}&release=master\"";
-      fo = "fuzzel -d --lines=0 --prompt=\"nix-options: \" | xargs -I {} xdg-open \"https://search.nixos.org/options?channel=unstable&query={}\"";
+      ff = "ls -R | ${pick} | xargs -r nvim";
+      fcl =
+        if noctalia then
+          "noctalia msg panel-toggle clipboard"
+        else
+          "cliphist list | ${pick} | cliphist decode | wl-copy";
+      fgo = "${ask "google: "} | xargs -I {} xdg-open \"https://google.com/search?q={}\"";
+      fh = "${ask "homemanager-options: "} | xargs -I {} xdg-open \"https://home-manager-options.extranix.com/?query={}&release=master\"";
+      fo = "${ask "nix-options: "} | xargs -I {} xdg-open \"https://search.nixos.org/options?channel=unstable&query={}\"";
       gl = "git pull";
       gcam = "git commit -a -m";
       gco = "git checkout";

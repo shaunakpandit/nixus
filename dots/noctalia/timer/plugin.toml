@@ -1,0 +1,13 @@
+id = "nixus/timer"
+name = "Timer"
+version = "1.0.0"
+plugin_api = 3
+description = "A countdown in the bar, started with `noctalia msg plugin nixus/timer:service all start <minutes>`."
+
+[[service]]
+id = "service"
+entry = "service.luau"
+
+[[widget]]
+id = "widget"
+entry = "widget.luau"

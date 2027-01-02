@@ -68,7 +68,7 @@ in
     };
 
     # The upstream service only restarts on config.jsonc changes.
-    systemd.user.services.mangobar = {
+    systemd.user.services.mangobar = lib.mkIf config.services.mangobar.enable {
       Unit.X-Restart-Triggers = [ config.xdg.configFile."mangobar/style.css".source ];
       # mangobar exits 15 on SIGTERM, so every switch and shutdown marked the unit failed.
       Service.SuccessExitStatus = [ 15 ];

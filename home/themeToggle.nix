@@ -77,4 +77,11 @@ in
       on-click = lib.getExe toggle;
     };
   };
+
+  # The same button for home/noctalia.nix.
+  programs.noctalia.settings.widget.theme = {
+    type = "custom_button";
+    glyph = if config.lib.theme.polarity == "dark" then "moon" else "sun";
+    actions.left = "exec ${lib.getExe toggle}";
+  };
 }
