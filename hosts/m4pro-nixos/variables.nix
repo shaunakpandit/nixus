@@ -10,8 +10,9 @@
     suspendOnBatteryOnly = true;
     monitors.eDP-1 = {
       mode = "fill";
-      # 2016x1260; divides the 3024x1890 below the notch exactly.
-      scale = 1.5;
+      # 1805x1128, closest to macOS's "More Space" (1800x1125 below the notch). Not its exact 1.68:
+      # clients get the scale in 1/120 steps, and anything between them blurs text.
+      scale = 1.675;
     };
   };
 }
