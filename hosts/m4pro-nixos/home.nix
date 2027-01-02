@@ -2,6 +2,7 @@
   imports = [
     ./variables.nix
     ../../home/profiles/laptop.nix
+    ../../home/claudebrowser.nix
     ../../home/isle.nix
   ];
 
