@@ -1,7 +1,7 @@
 # Noctalia, a full desktop shell: bar, control center, audio mixer, notifications, OSD, launcher and
 # clipboard history in place of mangobar, dunst, fuzzel and cliphist. Import it beside
 # home/profiles/desktop.nix; home/mango/default.nix points its keys here. swayidle and swaybg stay.
-# Styled after https://github.com/kebabzter/isle: one floating island at the top left that the panels open under.
+# Styled after https://github.com/kebabzter/isle: one floating island at the top left, with panels centered on the screen.
 {
   config,
   lib,
@@ -15,7 +15,7 @@ let
     visualization = "none";
   };
   islandMargin = 10;
-  # Panels, toasts and volume popups open at this distance from the left edge and from the island.
+  # Toasts and volume popups open at this distance from the left edge and from the island.
   underIsland = {
     position = "top_left";
     offset_x = islandMargin;
@@ -65,14 +65,13 @@ in
           borders = false;
           # Attached panels copy the bar's opacity, and the bar behind the island is invisible.
           launcher_placement = "floating";
-          launcher_position = "top_left";
+          launcher_position = "center";
           clipboard_placement = "floating";
-          clipboard_position = "top_left";
+          clipboard_position = "center";
           control_center_placement = "floating";
-          control_center_position = "top_left";
+          control_center_position = "center";
           session_placement = "floating";
-          session_position = "top_left";
-          floating_offset = islandMargin;
+          session_position = "center";
         };
 
         launcher = {
