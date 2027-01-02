@@ -722,13 +722,17 @@ in
   # Activation runs a changed file's onChange hook before it starts services, and on claudebox's first boot after a
   # rebuild nothing runs yet. A hook that starts a server then takes the place of its service, as Rex's did. Runs
   # every hook of every Linux home with nothing running, and fails if a process is left behind.
+  # Only hosts of the builder's own platform: another one's hooks can't run here (m4pro is ARM).
   hooks-start-nothing =
     let
+      nativeHosts = lib.filterAttrs (
+        _: host: host.pkgs.stdenv.hostPlatform.system == pkgs.stdenv.hostPlatform.system
+      ) hosts;
       machines =
-        hosts
+        nativeHosts
         // lib.concatMapAttrs (
           _: host: lib.mapAttrs (_: vm: vm.config) (host.config.microvm.vms or { })
-        ) hosts;
+        ) nativeHosts;
       hooks = lib.concatLists (
         lib.mapAttrsToList (
           name: machine:

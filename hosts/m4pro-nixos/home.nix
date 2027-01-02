@@ -1,0 +1,8 @@
+{
+  imports = [
+    ./variables.nix
+    ../../home/profiles/laptop.nix
+  ];
+
+  home.stateVersion = "26.05";
+}

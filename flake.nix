@@ -1,5 +1,5 @@
 {
-  description = "NixOS hosts t14, d4080, thoth, rama; nix-darwin hosts thea, m4pro";
+  description = "NixOS hosts t14, d4080, thoth, rama, m4pro; nix-darwin hosts thea, m4pro";
 
   inputs = {
     nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
@@ -39,6 +39,8 @@
       inputs.nixpkgs.follows = "nixpkgs";
     };
     nix-citizen.url = "github:LovingMelody/nix-citizen";
+    # No nixpkgs follows: its binary cache only matches its own pin (system/aurora.nix).
+    aurora.url = "github:aurora-silicon/nixos-aurora/channel-testing";
     nix-cachyos-kernel.url = "github:xddxdd/nix-cachyos-kernel/release";
     nixarr = {
       url = "github:nix-media-server/nixarr";
@@ -79,11 +81,10 @@
             users.${config.var.username}.imports = [ ./hosts/${name}/home.nix ];
           };
         };
-      # A host is hosts/<name>/configuration.nix plus hosts/<name>/home.nix.
-      mkHost =
-        name:
-        nixpkgs.lib.nixosSystem {
-          system = "x86_64-linux";
+      # A host is hosts/<name>/configuration.nix plus hosts/<name>/home.nix; its hardware sets nixpkgs.hostPlatform.
+      mkHostFrom =
+        hostNixpkgs: name:
+        hostNixpkgs.lib.nixosSystem {
           specialArgs = { inherit inputs; };
           modules = [
             ./hosts/${name}/configuration.nix
@@ -91,6 +92,7 @@
             (homeManager name)
           ];
         };
+      mkHost = mkHostFrom nixpkgs;
       # A Mac: the same layout, with nixpkgs.hostPlatform set by system/profiles/mac.nix.
       mkMac =
         name:
@@ -144,6 +146,8 @@
         d4080 = mkHost "d4080";
         thoth = mkHost "thoth";
         rama = mkHost "rama";
+        # darwinConfigurations.m4pro is the same laptop's macOS side, in hosts/m4pro.
+        m4pro = mkHostFrom inputs.aurora.inputs.nixpkgs "m4pro-nixos";
       };
 
       darwinConfigurations = {
