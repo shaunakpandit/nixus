@@ -9,14 +9,18 @@ keys:
   - &rama age1thzmy5rg5k6f2mg3k5mz6d8422pf8z6dej7he4vqsjflmyzms3ls8qc8et
   # thoth's own key (~/.config/sops/age/keys.txt on thoth).
   - &thoth age1yk8p4tt2nhyuwy7l5s6whr96297gl8lnhzxmf968tl6sc83xfv2q46wutk
+  # m4pro's own key (~/.config/sops/age/keys.txt on m4pro's NixOS side).
+  - &m4pro age1q7pw5qc8gz96tjzsjc5htt4ke56dpp6uv82x43z6znsu9f3a5uqs2qgsmn
 creation_rules:
   - path_regex: secrets/t14\.yaml$
     key_groups:
       - age:
           - *void
+  # void too, so t14 can edit it.
   - path_regex: secrets/m4pro\.yaml$
     key_groups:
       - age:
+          - *m4pro
           - *void
   # void too, so t14 can edit it.
   - path_regex: secrets/d4080\.yaml$
